@@ -21,7 +21,50 @@ Built with Flutter, Supabase, Gemini AI, offline-first syncing, advanced analyti
 ---
 
 ---
+# 📸 App Preview
 
+## 🏠 Dashboard
+
+<p align="center">
+  <img src="assets/screenshots/home.png" width="250"/>
+</p>
+
+---
+
+## 📊 AI Analytics & Insights
+
+<p align="center">
+  <img src="assets/screenshots/analytics.png" width="250"/>
+  <img src="assets/screenshots/analytics2.png" width="250"/>
+  <img src="assets/screenshots/analytics3.png" width="250"/>
+</p>
+
+---
+
+## 🤖 AI Savings Coach
+
+<p align="center">
+  <img src="assets/screenshots/coach.png" width="250"/>
+  <img src="assets/screenshots/coach2.png" width="250"/>
+</p>
+
+---
+
+## 🎯 Financial Goals
+
+<p align="center">
+  <img src="assets/screenshots/goals.png" width="250"/>
+</p>
+
+---
+
+## 👥 Group Expense Splitting
+
+<p align="center">
+  <img src="assets/screenshots/group.png" width="250"/>
+</p>
+
+---
 ## ✨ Core Features & Domain Map
 
 ### 1. AI Insights & Financial Coaching
