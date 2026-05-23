@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 const String supabaseUrl = 'https://meyfqiuebfayhuxfnmns.supabase.co';
 
 // ─── Gemini API ───────────────────────────────────────────────────────────────
-const String geminiApiKey = 'AIzaSyDUREtbBfNDegbLgW31JhNqaX7dBSnexfk';
+const String geminiApiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: 'YOUR_GEMINI_API_KEY');
 const String supabaseAnonKey =
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1leWZxaXVlYmZheWh1eGZubW5zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyNzkyNDEsImV4cCI6MjA4ODg1NTI0MX0.PK5-XFf6dB96PAhipM19lh24XhNuZ-ZTawCWGMuCpDo';
 
