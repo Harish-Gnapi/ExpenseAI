@@ -1,70 +1,119 @@
 # Miscellaneous
 *.class
+*.lock
 *.log
 *.pyc
 *.swp
-.DS_Store
-.atom/
 .buildlog/
 .history
-.project
-.idea/
-.vscode/
-*.spec
 
-# Tooling
+
+
+# Flutter repo-specific
+/bin/cache/
+/bin/internal/bootstrap.bat
+/bin/internal/bootstrap.sh
+/bin/mingit/
+/dev/benchmarks/mega_gallery/
+/dev/bots/.recipe_deps
+/dev/bots/android_tools/
+/dev/devicelab/ABresults*.json
+/dev/docs/doc/
+/dev/docs/flutter.docs.zip
+/dev/docs/lib/
+/dev/docs/pubspec.yaml
+/dev/integration_tests/**/xcuserdata
+/dev/integration_tests/**/Pods
+/packages/flutter/coverage/
+version
+analysis_benchmark.json
+
+# packages file containing multi-root paths
+.packages.generated
+
+# Flutter/Dart/Pub related
+**/doc/api/
 .dart_tool/
-.packages
 .flutter-plugins
 .flutter-plugins-dependencies
-.pub-cache/
+**/generated_plugin_registrant.dart
+.packages
+.pub-preload-cache/
 .pub/
-/build/
+build/
+flutter_*.png
+linked_*.ds
+unlinked.ds
+unlinked_spec.ds
 
-# Android
+# Android related
+**/android/**/gradle-wrapper.jar
 .gradle/
-local.properties
+**/android/captures/
+**/android/gradlew
+**/android/gradlew.bat
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
 **/android/key.properties
-**/android/app/src/main/res/values/google-services.json
-**/android/app/google-services.json
-**/*.keystore
-**/*.jks
-**/*.apk
-**/*.aab
+*.jks
 
-# iOS
-**/.ios/
+# iOS/XCode related
+**/ios/**/*.mode1v3
+**/ios/**/*.mode2v3
+**/ios/**/*.moved-aside
+**/ios/**/*.pbxuser
+**/ios/**/*.perspectivev3
+**/ios/**/*sync/
+**/ios/**/.sconsign.dblite
+**/ios/**/.tags*
+**/ios/**/.vagrant/
+**/ios/**/DerivedData/
+**/ios/**/Icon?
+**/ios/**/Pods/
+**/ios/**/.symlinks/
+**/ios/**/profile
+**/ios/**/xcuserdata
+**/ios/.generated/
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
 **/ios/Flutter/Flutter.podspec
 **/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
 **/ios/Flutter/flutter_export_environment.sh
-**/ios/Flutter/App.framework
-**/ios/Flutter/App.podspec
-**/ios/Flutter/App.podspec.json
-**/ios/Pods/
-**/ios/.symlinks/
-**/ios/Runner/GeneratedPluginRegistrant.h
-**/ios/Runner/GeneratedPluginRegistrant.m
-**/ios/Runner/GeneratedPluginRegistrant.swift
-**/ios/Runner/Assets.xcassets/AppIcon.appiconset/
-**/ios/Runner/Assets.xcassets/LaunchImage.imageset/
-**/ios/Runner/Assets.xcassets/LaunchBrand.imageset/
-**/ios/Runner/Assets.xcassets/LaunchBrandSpacer.imageset/
-**/ios/Runner/Base.lproj/LaunchScreen.storyboard
-**/ios/Runner/Info.plist.temp_caseinsensitive_rename
-**/ios/Runner/Runner.entitlements
-**/ios/Runner/GoogleService-Info.plist
-*.xcworkspace
-*.xcodeproj
-*.mode1v3
-*.mode2v3
-*.perspectivev3
-*.pbxuser
-xcuserdata/
-DerivedData/
-*.moved-aside
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
 
-# Web
-**/web/flutter_bootstrap.js
+# macOS
+**/Flutter/ephemeral/
+**/Pods/
+**/macos/Flutter/GeneratedPluginRegistrant.swift
+**/macos/Flutter/ephemeral
+**/xcuserdata/
 
-# Supabase Local Development
-.supabase/
+# Windows
+**/windows/flutter/generated_plugin_registrant.cc
+**/windows/flutter/generated_plugin_registrant.h
+**/windows/flutter/generated_plugins.cmake
+
+# Linux
+**/linux/flutter/generated_plugin_registrant.cc
+**/linux/flutter/generated_plugin_registrant.h
+**/linux/flutter/generated_plugins.cmake
+
+# Coverage
+coverage/
+
+# Symbols
+app.*.symbols
+
+# Exceptions to above rules.
+!**/ios/**/default.mode1v3
+!**/ios/**/default.mode2v3
+!**/ios/**/default.pbxuser
+!**/ios/**/default.perspectivev3
+!/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
+!/dev/ci/**/Gemfile.lock

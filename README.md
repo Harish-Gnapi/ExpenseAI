@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🚀 ExpenseAI — Premium Personal Finance Engine
 
 ExpenseAI is a state-of-the-art, premium personal finance and wealth management application built with **Flutter** and **Supabase**. It leverages advanced AI orchestration powered by **Google's Gemini (gemini-2.5-flash)**, local biometric authentication, automated SMS-based financial notification parsing, offline-first optimistic syncing, gamification frameworks, tax optimization tracking, and premium visual components (speedometer arc dial gauge painters, micro-counters, and glassmorphic card overlays) designed for high visual aesthetic and a robust user experience.
@@ -266,3 +267,7 @@ The AI Savings Coach module combines dynamic model configurations, contextual da
 ---
 
 This documentation should provide any onboarding AI model or developer with the comprehensive context needed to understand, run, and scale this personal finance platform. Maintain this high standard of system architecture and coding style across all future enhancements.
+=======
+# ExpenseAI
+AI-powered personal finance &amp; wealth management platform built with Flutter, Supabase, and Gemini AI.
+>>>>>>> babed018d2b5630bc65c5d311a7d78aea85cecb2
