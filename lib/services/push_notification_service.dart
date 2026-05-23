@@ -1,0 +1,309 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:timezone/data/latest.dart' as tz;
+
+/// Top-level handler required by Firebase for background messages.
+@pragma('vm:entry-point')
+Future<void> _firebaseBackgroundHandler(RemoteMessage message) async {
+  await PushNotificationService.handleBackgroundMessage(message);
+}
+
+class PushNotificationService {
+  static final _local = FlutterLocalNotificationsPlugin();
+  static FirebaseMessaging? _fcm;
+
+  // ── Channel IDs ─────────────────────────────────────────────────────────
+  static const _budgetChannelId = 'budget_alerts';
+  static const _goalChannelId = 'goal_milestones';
+  static const _summaryChannelId = 'weekly_summary';
+  static const _salaryChannelId = 'salary_detection';
+  static const _subChannelId = 'subscription_reminders';
+  static const _txChannelId = 'transaction_alerts';
+  static const _reminderChannelId = 'daily_reminder';
+
+  static Future<void> initialize() async {
+    tz.initializeTimeZones();
+
+    // ── Local notifications setup ────────────────────────────────────────
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosInit = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
+    );
+    await _local.initialize(
+      const InitializationSettings(android: androidInit, iOS: iosInit),
+      onDidReceiveNotificationResponse: _onTap,
+    );
+
+    // ── Create Android notification channels ────────────────────────────
+    if (Platform.isAndroid) {
+      await _createChannel(_budgetChannelId, 'Budget Alerts',
+          'Alerts when budgets are near or exceeded', Importance.high);
+      await _createChannel(_goalChannelId, 'Goal Milestones',
+          'Celebrate when you hit savings milestones', Importance.high);
+      await _createChannel(_summaryChannelId, 'Weekly Summary',
+          'Your weekly spending summary', Importance.defaultImportance);
+      await _createChannel(_salaryChannelId, 'Salary Detection',
+          'When your salary is credited', Importance.high);
+      await _createChannel(_subChannelId, 'Subscription Reminders',
+          'Upcoming subscription renewals', Importance.defaultImportance);
+      await _createChannel(_txChannelId, 'Transaction Alerts',
+          'Unusual or large transactions', Importance.high);
+      await _createChannel(_reminderChannelId, 'Daily Reminder',
+          'Daily expense logging reminder', Importance.low);
+    }
+
+    // ── Firebase Messaging setup ─────────────────────────────────────────
+    FirebaseMessaging.onBackgroundMessage(_firebaseBackgroundHandler);
+    _fcm = FirebaseMessaging.instance;
+    await _fcm!.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    FirebaseMessaging.onMessage.listen((message) {
+      _showFcmNotification(message);
+    });
+  }
+
+  static Future<void> handleBackgroundMessage(RemoteMessage message) async {
+    // Background handling — Firebase handles display automatically for
+    // data-only messages. Override here if needed.
+  }
+
+  static void _onTap(NotificationResponse response) {
+    // Navigation handled by app's own deep-link/router logic.
+  }
+
+  // ── Notification helpers ─────────────────────────────────────────────────
+
+  static Future<void> _createChannel(
+      String id, String name, String description, Importance importance) async {
+    final channel = AndroidNotificationChannel(
+      id,
+      name,
+      description: description,
+      importance: importance,
+    );
+    await _local
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+  }
+
+  static Future<void> _show({
+    required int id,
+    required String title,
+    required String body,
+    required String channelId,
+    String? payload,
+  }) async {
+    final androidDetails = AndroidNotificationDetails(
+      channelId,
+      channelId,
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: '@mipmap/ic_launcher',
+    );
+    await _local.show(
+      id,
+      title,
+      body,
+      NotificationDetails(
+        android: androidDetails,
+        iOS: const DarwinNotificationDetails(),
+      ),
+      payload: payload,
+    );
+  }
+
+  // ── Budget alerts ────────────────────────────────────────────────────────
+
+  static Future<void> sendBudgetAlert({
+    required String category,
+    required double percent,
+    required double spent,
+    required double budget,
+    required String currency,
+  }) async {
+    final exceeded = percent >= 1.0;
+    await _show(
+      id: category.hashCode & 0x7FFFFFFF,
+      title:
+          exceeded ? '$category Budget Exceeded!' : '$category Budget Warning',
+      body: exceeded
+          ? 'You\'ve spent $currency${spent.toStringAsFixed(0)} of your $currency${budget.toStringAsFixed(0)} budget.'
+          : '${(percent * 100).toInt()}% of $category budget used — $currency${(budget - spent).toStringAsFixed(0)} remaining.',
+      channelId: _budgetChannelId,
+    );
+  }
+
+  static Future<void> sendDailySpendAlert(
+      double amount, String currency) async {
+    await _show(
+      id: 1001,
+      title: 'Daily Spending Update',
+      body: 'You\'ve spent $currency${amount.toStringAsFixed(0)} today.',
+      channelId: _txChannelId,
+    );
+  }
+
+  // ── Goal milestones ──────────────────────────────────────────────────────
+
+  static Future<void> sendGoalMilestone({
+    required String goalTitle,
+    required double percent,
+  }) async {
+    final isComplete = percent >= 1.0;
+    await _show(
+      id: goalTitle.hashCode & 0x7FFFFFFF,
+      title: isComplete ? 'Goal Achieved! 🎉' : 'Goal Milestone Reached!',
+      body: isComplete
+          ? 'Congratulations! You\'ve completed your "$goalTitle" goal!'
+          : 'You\'re ${(percent * 100).toInt()}% of the way to "$goalTitle"!',
+      channelId: _goalChannelId,
+    );
+  }
+
+  // ── Salary detection ─────────────────────────────────────────────────────
+
+  static Future<void> sendSalaryDetected(double amount, String currency) async {
+    await _show(
+      id: 2001,
+      title: 'Salary Received 🎉',
+      body:
+          '$currency${amount.toStringAsFixed(0)} credited to your account. Time to plan this month!',
+      channelId: _salaryChannelId,
+    );
+  }
+
+  // ── Subscription reminders ───────────────────────────────────────────────
+
+  static Future<void> sendSubscriptionReminder({
+    required String name,
+    required double amount,
+    required int daysUntil,
+    required String currency,
+  }) async {
+    await _show(
+      id: name.hashCode & 0x7FFFFFFF,
+      title: 'Subscription Reminder',
+      body:
+          '$name renews in $daysUntil day${daysUntil == 1 ? '' : 's'} — $currency${amount.toStringAsFixed(0)}',
+      channelId: _subChannelId,
+    );
+  }
+
+  // ── Large transaction alert ──────────────────────────────────────────────
+
+  static Future<void> sendLargeTransactionAlert({
+    required double amount,
+    required String merchant,
+    required String currency,
+  }) async {
+    await _show(
+      id: (amount * 1000).toInt() & 0x7FFFFFFF,
+      title: 'Large Transaction Detected',
+      body: 'You spent $currency${amount.toStringAsFixed(0)} at $merchant.',
+      channelId: _txChannelId,
+    );
+  }
+
+  // ── Weekly summary (scheduled) ───────────────────────────────────────────
+
+  static Future<void> scheduleWeeklySummary({
+    required double weeklyTotal,
+    required String topCategory,
+    required double vsLastWeek,
+    required String currency,
+  }) async {
+    final now = tz.TZDateTime.now(tz.local);
+    // Find next Sunday at 9 AM
+    var scheduledDate =
+        tz.TZDateTime(tz.local, now.year, now.month, now.day, 9);
+    while (scheduledDate.weekday != DateTime.sunday) {
+      scheduledDate = scheduledDate.add(const Duration(days: 1));
+    }
+
+    final diff = vsLastWeek;
+    final diffText = diff > 0
+        ? '+$currency${diff.abs().toStringAsFixed(0)} vs last week'
+        : '-$currency${diff.abs().toStringAsFixed(0)} vs last week';
+
+    await _local.zonedSchedule(
+      3001,
+      'Weekly Spending Summary',
+      'Spent $currency${weeklyTotal.toStringAsFixed(0)} this week. Top: $topCategory. $diffText',
+      scheduledDate,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _summaryChannelId,
+          'Weekly Summary',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          icon: '@mipmap/ic_launcher',
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+    );
+  }
+
+  // ── Daily reminder (optional) ────────────────────────────────────────────
+
+  static Future<void> scheduleDailyReminder(TimeOfDay time) async {
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduledDate = tz.TZDateTime(
+        tz.local, now.year, now.month, now.day, time.hour, time.minute);
+    if (scheduledDate.isBefore(now)) {
+      scheduledDate = scheduledDate.add(const Duration(days: 1));
+    }
+
+    await _local.zonedSchedule(
+      4001,
+      'Log Today\'s Expenses',
+      'Don\'t forget to track your spending for today!',
+      scheduledDate,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _reminderChannelId,
+          'Daily Reminder',
+          importance: Importance.low,
+          icon: '@mipmap/ic_launcher',
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+  }
+
+  static Future<void> cancelDailyReminder() async {
+    await _local.cancel(4001);
+  }
+
+  // ── FCM display helper ───────────────────────────────────────────────────
+
+  static void _showFcmNotification(RemoteMessage message) {
+    final notification = message.notification;
+    if (notification == null) return;
+    _show(
+      id: notification.hashCode,
+      title: notification.title ?? 'ExpenseAI',
+      body: notification.body ?? '',
+      channelId: _txChannelId,
+    );
+  }
+
+  static Future<String?> getFcmToken() async {
+    return await _fcm?.getToken();
+  }
+}

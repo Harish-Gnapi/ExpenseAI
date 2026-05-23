@@ -1,0 +1,70 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.project
+.idea/
+.vscode/
+*.spec
+
+# Tooling
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+
+# Android
+.gradle/
+local.properties
+**/android/key.properties
+**/android/app/src/main/res/values/google-services.json
+**/android/app/google-services.json
+**/*.keystore
+**/*.jks
+**/*.apk
+**/*.aab
+
+# iOS
+**/.ios/
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/App.framework
+**/ios/Flutter/App.podspec
+**/ios/Flutter/App.podspec.json
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Runner/GeneratedPluginRegistrant.h
+**/ios/Runner/GeneratedPluginRegistrant.m
+**/ios/Runner/GeneratedPluginRegistrant.swift
+**/ios/Runner/Assets.xcassets/AppIcon.appiconset/
+**/ios/Runner/Assets.xcassets/LaunchImage.imageset/
+**/ios/Runner/Assets.xcassets/LaunchBrand.imageset/
+**/ios/Runner/Assets.xcassets/LaunchBrandSpacer.imageset/
+**/ios/Runner/Base.lproj/LaunchScreen.storyboard
+**/ios/Runner/Info.plist.temp_caseinsensitive_rename
+**/ios/Runner/Runner.entitlements
+**/ios/Runner/GoogleService-Info.plist
+*.xcworkspace
+*.xcodeproj
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.pbxuser
+xcuserdata/
+DerivedData/
+*.moved-aside
+
+# Web
+**/web/flutter_bootstrap.js
+
+# Supabase Local Development
+.supabase/

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AI Coach Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-tint": "#2842fb",
+                        "on-tertiary-fixed": "#2a1700",
+                        "secondary-fixed-dim": "#4edea3",
+                        "on-secondary": "#ffffff",
+                        "surface": "#faf8ff",
+                        "surface-container-high": "#e2e7ff",
+                        "on-background": "#131b2e",
+                        "error": "#ba1a1a",
+                        "primary-container": "#2e47ff",
+                        "tertiary-fixed": "#ffddb8",
+                        "primary-fixed": "#dfe0ff",
+                        "secondary-fixed": "#6ffbbe",
+                        "tertiary-fixed-dim": "#ffb95f",
+                        "outline-variant": "#c5c5da",
+                        "on-surface-variant": "#444657",
+                        "on-secondary-fixed": "#002113",
+                        "on-error-container": "#93000a",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-low": "#f2f3ff",
+                        "on-tertiary-container": "#ffd9ae",
+                        "outline": "#757688",
+                        "surface-variant": "#dae2fd",
+                        "inverse-on-surface": "#eef0ff",
+                        "on-primary": "#ffffff",
+                        "on-secondary-container": "#00714d",
+                        "primary-fixed-dim": "#bcc2ff",
+                        "surface-container": "#eaedff",
+                        "tertiary-container": "#8b5700",
+                        "on-error": "#ffffff",
+                        "on-primary-fixed-variant": "#0024d8",
+                        "on-primary-container": "#dbddff",
+                        "on-secondary-fixed-variant": "#005236",
+                        "on-surface": "#131b2e",
+                        "inverse-primary": "#bcc2ff",
+                        "primary": "#0026e3",
+                        "secondary": "#006c49",
+                        "secondary-container": "#6cf8bb",
+                        "on-primary-fixed": "#000b63",
+                        "background": "#faf8ff",
+                        "surface-dim": "#d2d9f4",
+                        "tertiary": "#6a4200",
+                        "surface-bright": "#faf8ff",
+                        "on-tertiary": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "inverse-surface": "#283044",
+                        "on-tertiary-fixed-variant": "#653e00",
+                        "surface-container-highest": "#dae2fd"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "margin-desktop": "40px",
+                        "xs": "0.5rem",
+                        "sm": "1rem",
+                        "md": "1.5rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "margin-mobile": "20px",
+                        "gutter": "16px",
+                        "base": "4px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Montserrat"],
+                        "body-md": ["Inter"],
+                        "headline-lg-mobile": ["Montserrat"],
+                        "display-lg": ["Montserrat"],
+                        "label-md": ["Inter"],
+                        "headline-lg": ["Montserrat"],
+                        "label-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "700"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600"}],
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "500"}]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen pb-24 md:pb-0 font-body-md pt-16">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-b border-outline-variant/20 dark:border-outline/20 shadow-sm flex items-center justify-between px-margin-mobile md:px-margin-desktop h-16 w-full">
+<div class="flex items-center gap-xs">
+<div class="w-8 h-8 rounded-full bg-surface-variant overflow-hidden flex items-center justify-center">
+<span class="material-symbols-outlined text-primary" data-icon="person">person</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">Tier: Partial</span>
+</div>
+<div class="font-headline-md text-headline-md font-bold text-primary dark:text-primary-fixed">
+            Financial Master
+        </div>
+<div class="flex items-center gap-xs bg-surface-container py-1 px-3 rounded-full shadow-[0_0_10px_rgba(255,221,184,0.3)]">
+<span class="material-symbols-outlined text-tertiary-fixed-dim" data-icon="military_tech">military_tech</span>
+<span class="font-label-md text-label-md text-on-surface">1,250 XP</span>
+</div>
+</header>
+<main class="max-w-[1200px] mx-auto px-margin-mobile md:px-margin-desktop mt-md flex flex-col gap-md">
+<!-- Main Section: Your Path to $10,000 -->
+<section class="bg-surface-container-lowest rounded-xl shadow-[0_4px_20px_rgba(15,23,42,0.05)] p-md flex flex-col gap-sm">
+<div class="flex justify-between items-center">
+<h2 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-background">Your Path to $10,000</h2>
+<div class="w-12 h-12 rounded-full border-4 border-secondary-container flex items-center justify-center">
+<span class="font-label-sm text-label-sm text-secondary">25%</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-sm mt-xs">
+<!-- Jan (Done) -->
+<div class="bg-surface-container rounded-lg p-sm flex flex-col gap-xs opacity-70">
+<div class="flex justify-between items-center">
+<span class="font-label-md text-label-md text-on-surface-variant">January</span>
+<span class="material-symbols-outlined text-secondary" data-icon="check_circle">check_circle</span>
+</div>
+<div class="font-headline-md text-headline-md text-on-surface">$1,000 / $1,000</div>
+<div class="w-full bg-outline-variant rounded-full h-2">
+<div class="bg-secondary h-2 rounded-full w-full"></div>
+</div>
+</div>
+<!-- Feb (Current) -->
+<div class="bg-surface-container-low rounded-lg p-sm flex flex-col gap-xs border border-primary relative overflow-hidden shadow-sm">
+<div class="absolute top-0 left-0 w-1 h-full bg-primary"></div>
+<div class="flex justify-between items-center">
+<span class="font-label-md text-label-md text-primary font-bold">February (Current)</span>
+<span class="bg-primary-container text-on-primary-container font-label-sm text-label-sm px-2 py-0.5 rounded-full">On Track</span>
+</div>
+<div class="font-headline-md text-headline-md text-on-surface">$850 / $850</div>
+<div class="w-full bg-surface-variant rounded-full h-2">
+<div class="bg-primary h-2 rounded-full" style="width: 100%;"></div>
+</div>
+</div>
+<!-- Mar (Next) -->
+<div class="bg-surface-container rounded-lg p-sm flex flex-col gap-xs border border-dashed border-outline-variant">
+<div class="flex justify-between items-center">
+<span class="font-label-md text-label-md text-on-surface-variant">March</span>
+<span class="material-symbols-outlined text-outline" data-icon="lock">lock</span>
+</div>
+<div class="font-headline-md text-headline-md text-outline">$0 / $1,200</div>
+<div class="w-full bg-outline-variant rounded-full h-2"></div>
+</div>
+</div>
+</section>
+<!-- AI Insight -->
+<section class="bg-surface/60 backdrop-blur-[12px] border border-white/20 rounded-xl shadow-[0_4px_20px_rgba(15,23,42,0.05)] p-md flex gap-sm items-start relative overflow-hidden">
+<div class="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl"></div>
+<div class="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-primary-container" data-icon="auto_awesome">auto_awesome</span>
+</div>
+<div class="flex flex-col gap-xs z-10">
+<h3 class="font-headline-md text-headline-md text-on-surface">Smart Proration Applied</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                    Your February target was adjusted to $850 because you started your plan mid-month. This ensures your goals remain realistic and achievable without feeling overwhelming right out of the gate. Keep up the momentum!
+                </p>
+<a class="font-label-md text-label-md text-primary mt-2 inline-flex items-center gap-1 hover:underline" href="#">
+                    View Adjustment Details <span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</section>
+<!-- Quick Actions -->
+<section class="grid grid-cols-2 gap-sm">
+<button class="bg-gradient-to-r from-primary to-primary-container text-on-primary font-label-md text-label-md py-3 px-4 rounded-full flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,38,227,0.3)] hover:opacity-90 transition-opacity active:scale-95">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+                Add Transaction
+            </button>
+<button class="bg-transparent border-[1.5px] border-primary text-primary font-label-md text-label-md py-3 px-4 rounded-full flex items-center justify-center gap-2 hover:bg-surface-container transition-colors active:scale-95">
+<span class="material-symbols-outlined" data-icon="list_alt">list_alt</span>
+                View Detailed Plan
+            </button>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="md:hidden fixed bottom-0 w-full z-50 rounded-t-xl bg-surface/90 dark:bg-surface-dim/90 backdrop-blur-md border-t border-outline-variant/30 dark:border-outline/30 shadow-[0_-4px_20px_rgba(15,23,42,0.05)] flex justify-around items-center h-20 pb-safe px-4">
+<button class="flex flex-col items-center justify-center text-primary dark:text-primary-fixed-dim font-bold active:scale-90 transition-transform hover:bg-surface-container dark:hover:bg-surface-container-high rounded-lg p-2 w-16">
+<span class="material-symbols-outlined mb-1" data-icon="dashboard" data-weight="fill" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="font-label-sm text-label-sm">Dashboard</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant opacity-70 hover:opacity-100 transition-opacity active:scale-90 rounded-lg p-2 w-16">
+<span class="material-symbols-outlined mb-1" data-icon="insights">insights</span>
+<span class="font-label-sm text-label-sm">Analysis</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant opacity-70 hover:opacity-100 transition-opacity active:scale-90 rounded-lg p-2 w-16">
+<span class="material-symbols-outlined mb-1" data-icon="military_tech">military_tech</span>
+<span class="font-label-sm text-label-sm">Streaks</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant opacity-70 hover:opacity-100 transition-opacity active:scale-90 rounded-lg p-2 w-16">
+<span class="material-symbols-outlined mb-1" data-icon="person">person</span>
+<span class="font-label-sm text-label-sm">Profile</span>
+</button>
+</nav>
+</body></html>

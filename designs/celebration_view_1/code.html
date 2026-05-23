@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Financial Master - Savings Celebration</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Montserrat:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-tint": "#2842fb",
+                        "on-tertiary-fixed": "#2a1700",
+                        "secondary-fixed-dim": "#4edea3",
+                        "on-secondary": "#ffffff",
+                        "surface": "#faf8ff",
+                        "surface-container-high": "#e2e7ff",
+                        "on-background": "#131b2e",
+                        "error": "#ba1a1a",
+                        "primary-container": "#2e47ff",
+                        "tertiary-fixed": "#ffddb8",
+                        "primary-fixed": "#dfe0ff",
+                        "secondary-fixed": "#6ffbbe",
+                        "tertiary-fixed-dim": "#ffb95f",
+                        "outline-variant": "#c5c5da",
+                        "on-surface-variant": "#444657",
+                        "on-secondary-fixed": "#002113",
+                        "on-error-container": "#93000a",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-low": "#f2f3ff",
+                        "on-tertiary-container": "#ffd9ae",
+                        "outline": "#757688",
+                        "surface-variant": "#dae2fd",
+                        "inverse-on-surface": "#eef0ff",
+                        "on-primary": "#ffffff",
+                        "on-secondary-container": "#00714d",
+                        "primary-fixed-dim": "#bcc2ff",
+                        "surface-container": "#eaedff",
+                        "tertiary-container": "#8b5700",
+                        "on-error": "#ffffff",
+                        "on-primary-fixed-variant": "#0024d8",
+                        "on-primary-container": "#dbddff",
+                        "on-secondary-fixed-variant": "#005236",
+                        "on-surface": "#131b2e",
+                        "inverse-primary": "#bcc2ff",
+                        "primary": "#0026e3",
+                        "secondary": "#006c49",
+                        "secondary-container": "#6cf8bb",
+                        "on-primary-fixed": "#000b63",
+                        "background": "#faf8ff",
+                        "surface-dim": "#d2d9f4",
+                        "tertiary": "#6a4200",
+                        "surface-bright": "#faf8ff",
+                        "on-tertiary": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "inverse-surface": "#283044",
+                        "on-tertiary-fixed-variant": "#653e00",
+                        "surface-container-highest": "#dae2fd"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "margin-desktop": "40px",
+                        "xs": "0.5rem",
+                        "sm": "1rem",
+                        "md": "1.5rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "margin-mobile": "20px",
+                        "gutter": "16px",
+                        "base": "4px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Montserrat"],
+                        "body-md": ["Inter"],
+                        "headline-lg-mobile": ["Montserrat"],
+                        "display-lg": ["Montserrat"],
+                        "label-md": ["Inter"],
+                        "headline-lg": ["Montserrat"],
+                        "label-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "label-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+                        "label-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.05);
+        }
+        
+        .pulse-glow {
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 221, 184, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(255, 221, 184, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 221, 184, 0); }
+        }
+
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 20px;
+            opacity: 1;
+            transform-origin: center;
+        }
+        
+        @keyframes fall {
+            0% { transform: translate3d(0,0,0) rotateX(0) rotateY(0); }
+            100% { transform: translate3d(var(--x-end), 100vh, 0) rotateX(var(--rot-x)) rotateY(var(--rot-y)); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .confetti-piece {
+                animation: none !important;
+                display: none;
+            }
+            .pulse-glow {
+                animation: none;
+            }
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background overflow-hidden h-screen w-screen relative">
+<!-- Confetti Container -->
+<div class="fixed inset-0 z-[50] pointer-events-none overflow-hidden" id="confetti-container"></div>
+<!-- Main Content Canvas (Transactional/Celebration Intent -> No Nav Shells) -->
+<main class="relative z-10 h-full w-full flex flex-col items-center justify-center px-margin-mobile md:px-margin-desktop">
+<!-- Reward Badge & Animation Area -->
+<div class="relative flex flex-col items-center justify-center mb-xl">
+<!-- Subtle backdrop glow -->
+<div class="absolute inset-0 bg-tertiary-fixed rounded-full blur-3xl opacity-30 -z-10 w-48 h-48 md:w-64 md:h-64 self-center top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"></div>
+<div class="w-32 h-32 md:w-48 md:h-48 rounded-full bg-surface-container-high border-4 border-tertiary-fixed-dim pulse-glow flex items-center justify-center shadow-[0_8px_32px_rgba(255,185,95,0.3)] z-10">
+<span class="material-symbols-outlined text-[64px] md:text-[96px] text-tertiary-container" style="font-variation-settings: 'FILL' 1;">
+                    military_tech
+                </span>
+</div>
+<div class="mt-md bg-secondary-container text-on-secondary-container px-sm py-xs rounded-full font-label-md text-label-md shadow-sm border border-secondary-fixed-dim">
+                Consistent Saver Badge Unlocked
+            </div>
+</div>
+<!-- Typography & Messaging -->
+<div class="text-center max-w-2xl mx-auto mb-xl space-y-sm glass-panel p-lg rounded-xl">
+<h1 class="font-display-lg text-display-lg text-primary md:text-[56px] md:leading-[64px]">
+                Tier Up!
+            </h1>
+<h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface">
+                You're now an Actual Data User
+            </h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-lg mx-auto pt-sm">
+                Your dedication to tracking and saving has leveled up your financial mastery. Keep building that momentum.
+            </p>
+<!-- XP Reward Nudge -->
+<div class="inline-flex items-center gap-xs mt-md bg-surface-container px-md py-sm rounded-lg border border-outline-variant/30">
+<span class="material-symbols-outlined text-tertiary-container" style="font-variation-settings: 'FILL' 1;">
+                    stars
+                </span>
+<span class="font-headline-md text-headline-md text-on-surface">
+                    +1000 XP
+                </span>
+</div>
+</div>
+<!-- Call to Action -->
+<div class="w-full max-w-md mx-auto space-y-sm">
+<button class="w-full h-14 bg-gradient-to-r from-primary to-surface-tint text-on-primary font-headline-md text-headline-md rounded-full shadow-[0_4px_14px_0_rgba(0,38,227,0.39)] hover:shadow-[0_6px_20px_rgba(0,38,227,0.23)] hover:scale-[1.02] transition-all duration-200">
+                Keep it going
+            </button>
+<button class="w-full h-14 bg-transparent text-primary font-label-md text-label-md rounded-full border border-primary/20 hover:bg-primary/5 transition-colors duration-200">
+                View Progression
+            </button>
+</div>
+</main>
+<!-- Lightweight Confetti JS -->
+<script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (prefersReducedMotion) return;
+
+            const container = document.getElementById('confetti-container');
+            const colors = ['#0026e3', '#006c49', '#ffb95f']; // Primary, Secondary, Tertiary
+            
+            function createConfetti() {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti-piece');
+                
+                // Randomize properties
+                const xStart = 50 + (Math.random() * 20 - 10); // Start near center 40-60vw
+                const xEnd = (Math.random() * 100 - 50) + 'vw'; // Fall outwards
+                
+                confetti.style.left = xStart + 'vw';
+                confetti.style.top = '30vh'; // Start near the badge
+                
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                
+                const isCircle = Math.random() > 0.5;
+                confetti.style.width = (Math.random() * 8 + 6) + 'px';
+                confetti.style.height = isCircle ? confetti.style.width : (Math.random() * 16 + 8) + 'px';
+                if(isCircle) confetti.style.borderRadius = '50%';
+                
+                // Set CSS variables for keyframes
+                confetti.style.setProperty('--x-end', xEnd);
+                confetti.style.setProperty('--rot-x', (Math.random() * 720) + 'deg');
+                confetti.style.setProperty('--rot-y', (Math.random() * 720) + 'deg');
+                
+                // Randomize animation
+                const duration = Math.random() * 2 + 3; // 3-5 seconds
+                const delay = Math.random() * 0.5;
+                
+                confetti.style.animation = `fall ${duration}s cubic-bezier(.37,0,.63,1) ${delay}s forwards`;
+                
+                container.appendChild(confetti);
+                
+                // Cleanup
+                setTimeout(() => {
+                    if (confetti.parentNode) {
+                        confetti.remove();
+                    }
+                }, (duration + delay) * 1000);
+            }
+
+            // Generate batch
+            for (let i = 0; i < 80; i++) {
+                createConfetti();
+            }
+        });
+    </script>
+</body></html>
