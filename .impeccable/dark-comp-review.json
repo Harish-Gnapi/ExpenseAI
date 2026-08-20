@@ -1,0 +1,21 @@
+{
+  "title": "Review Midnight Cobalt",
+  "question": "Review the Midnight Cobalt Home composition. Approve it for Flutter implementation or send one focused adjustment.",
+  "followup": true,
+  "options": [
+    {
+      "id": "midnight-cobalt",
+      "label": "Midnight Cobalt",
+      "kicker": "REVISED COMP",
+      "lineage": "Calm Ledger with restrained liquid glass and semantic color",
+      "thesis": "A continuous financial ledger uses cobalt for interaction, apricot for goals, and green only for success.",
+      "palette": ["#090D14", "#182233", "#F7F9FC", "#6C8CFF", "#FFB86B", "#35C58A"],
+      "materials": ["midnight matte ground", "neutral liquid glass", "hairline ledger rules"],
+      "viewport": "Monthly spending, recent automatic transactions, one goal, and a persistent glass bottom navigation remain visible in a calm hierarchy.",
+      "risk": "Dark transparency must retain strong text contrast on lower-quality displays.",
+      "comp": ".impeccable/mocks/calm-ledger-midnight-cobalt.png"
+    }
+  ],
+  "buildPath": {"value": "comp", "toggle": true},
+  "steer": true
+}

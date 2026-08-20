@@ -215,9 +215,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         id: AppThemeId.light,
                         label: 'Light',
                         icon: Icons.light_mode_rounded,
-                        bgColor: const Color(0xFFF5F3FF),
-                        iconColor: const Color(0xFF7C3AED),
-                        textColor: const Color(0xFF1A1A2E),
+                        bgColor: AppColors.lightBackground,
+                        iconColor: AppColors.primaryStart,
+                        textColor: AppColors.lightText,
                         themeProvider: themeProvider,
                         cs: cs,
                       ),
@@ -226,8 +226,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         id: AppThemeId.dark,
                         label: 'Dark',
                         icon: Icons.dark_mode_rounded,
-                        bgColor: const Color(0xFF1D1A24),
-                        iconColor: const Color(0xFF06B6D4),
+                        bgColor: AppColors.background,
+                        iconColor: AppColors.primaryStart,
                         textColor: Colors.white,
                         themeProvider: themeProvider,
                         cs: cs,
@@ -385,7 +385,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     height: 1, color: cs.outline.withOpacity(0.15), indent: 70),
                 _buildNavRow(
                   icon: Icons.emoji_events_outlined,
-                  iconColor: const Color(0xFFFFCC00),
+                  iconColor: AppColors.warning,
                   title: 'Achievements',
                   subtitle: 'View your badges and level',
                   cs: cs,
@@ -408,7 +408,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Consumer<AppLockProvider>(
                   builder: (context, lockProvider, _) => _buildToggleRow(
                     icon: Icons.lock_rounded,
-                    iconColor: const Color(0xFF8B5CF6),
+                    iconColor: AppColors.primaryEnd,
                     title: 'App Lock',
                     subtitle: lockProvider.isEnabled
                         ? 'Lock active — ${lockProvider.timeoutMinutes == 0 ? "Always" : "${lockProvider.timeoutMinutes} min timeout"}'

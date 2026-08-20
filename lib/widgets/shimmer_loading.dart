@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../utils/constants.dart';
+
 /// Reusable shimmer placeholder box.
 class ShimmerBox extends StatelessWidget {
   final double width;
@@ -17,9 +19,9 @@ class ShimmerBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final base = isDark ? const Color(0xFF1A2540) : const Color(0xFFE4E8F0);
+    final base = isDark ? AppColors.surfaceCard : const Color(0xFFE4E8F0);
     final highlight =
-        isDark ? const Color(0xFF263255) : const Color(0xFFF4F6FA);
+        isDark ? AppColors.surfaceHigh : const Color(0xFFF4F6FA);
 
     return Shimmer.fromColors(
       baseColor: base,

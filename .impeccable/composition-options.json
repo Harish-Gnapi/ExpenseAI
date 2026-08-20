@@ -1,0 +1,45 @@
+{
+  "title": "Choose the ExpenseAI Home composition",
+  "question": "All three use the clean, familiar finance-app world. Choose the hierarchy that should govern Home, or tell me what to combine.",
+  "followup": true,
+  "options": [
+    {
+      "id": "balanced-standard",
+      "label": "Balanced Overview",
+      "kicker": "FAMILIAR BASELINE",
+      "lineage": "polished Android finance dashboard",
+      "thesis": "Spending, recent activity, and one goal share a clear descending hierarchy.",
+      "palette": ["#F7F9FC", "#142033", "#276EF1", "#19A974"],
+      "materials": ["soft neutral surfaces", "restrained elevation", "familiar line icons"],
+      "viewport": "A monthly summary leads, two transactions follow, then one goal and a quiet insight above bottom navigation.",
+      "risk": "The safest composition is also the least distinctive.",
+      "comp": ".impeccable/mocks/decision/canon.png"
+    },
+    {
+      "id": "calm-ledger",
+      "label": "Calm Ledger",
+      "kicker": "LESS CARD CHROME",
+      "lineage": "clean personal ledgers and Indian payment apps",
+      "thesis": "One uninterrupted surface makes the month feel understandable rather than assembled from widgets.",
+      "palette": ["#F5F7F6", "#16211D", "#167C68", "#D9E8E2", "#F0B44D"],
+      "materials": ["warm matte ground", "single frosted navigation dock", "hairline ledger rules"],
+      "viewport": "A compact spending header flows directly into recent transactions, while goal progress appears as one calm anchored band.",
+      "risk": "Its restraint demands excellent typography and spacing to avoid feeling plain.",
+      "comp": ".impeccable/mocks/calm-ledger.png"
+    },
+    {
+      "id": "activity-led",
+      "label": "Activity First",
+      "kicker": "AUTOMATION MADE VISIBLE",
+      "lineage": "live payment activity feeds and modern account summaries",
+      "thesis": "Automatic tracking proves its value immediately through a confident live transaction stream.",
+      "palette": ["#0F1720", "#F7F8F4", "#42C6A5", "#7AA7FF", "#FFB86B"],
+      "materials": ["deep ink header", "quiet light activity field", "clear glass navigation"],
+      "viewport": "A concise dark monthly summary gives way to a larger activity stream, with goal progress pinned just above the glass bottom bar.",
+      "risk": "Recent transactions can overpower longer-term progress if their rows become too large.",
+      "comp": ".impeccable/mocks/activity-led.png"
+    }
+  ],
+  "buildPath": {"value": "comp", "toggle": true},
+  "steer": true
+}

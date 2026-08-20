@@ -213,7 +213,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         gradient: const LinearGradient(
-          colors: [Color(0xFF1A0D3D), Color(0xFF0A1040), Color(0xFF060C20)],
+          colors: [AppColors.surfaceCard, AppColors.surface, AppColors.background],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

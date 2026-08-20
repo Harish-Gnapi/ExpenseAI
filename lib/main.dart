@@ -1,4 +1,12 @@
 // ── filename: lib/main.dart ──
+/*
+THESIS: ExpenseAI is a calm ledger for automatic financial awareness; it refuses the oversized gradient-card dashboard.
+OWN-WORLD: Midnight #090D14 canvas, neutral #182233 liquid glass, cobalt #6C8CFF action, apricot #FFB86B goals, and green only for success.
+STORY: Users understand monthly spending, verify captured transactions, then act on a goal, shared balance, or primary task.
+FIRST VIEWPORT: A compact header and glass monthly summary lead into a continuous transaction ledger; one goal band rests above a five-item glass bottom navigation with central Add.
+FORM: Familiar Android finance structure, raised by ledger continuity and restrained liquid glass; approved comp `.impeccable/mocks/calm-ledger-midnight-cobalt.png` from seed `f627a386`.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+*/
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -26,7 +34,6 @@ import 'screens/home_screen.dart';
 import 'screens/add_expense_screen.dart';
 import 'screens/insights_screen.dart';
 import 'screens/goals_screen.dart';
-import 'screens/groups_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/lock_screen.dart';
@@ -77,7 +84,8 @@ class ExpenseTrackerApp extends StatelessWidget {
             statusBarColor: Colors.transparent,
             statusBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
-            systemNavigationBarColor: isDark ? AppColors.surface : Colors.white,
+            systemNavigationBarColor:
+                isDark ? AppColors.background : AppColors.lightBackground,
             systemNavigationBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
           ));
@@ -115,7 +123,8 @@ class _AuthGateState extends State<AuthGate> {
     super.initState();
     _checkOnboarding();
 
-    _authSubscription = SupabaseService.client.auth.onAuthStateChange.listen((data) {
+    _authSubscription =
+        SupabaseService.client.auth.onAuthStateChange.listen((data) {
       if (data.session == null) {
         _resetAllProviders();
       }
@@ -148,10 +157,16 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
+    if (kDebugMode &&
+        const bool.fromEnvironment('DESIGN_PREVIEW', defaultValue: false)) {
+      return const AppShell();
+    }
+
     return StreamBuilder<AuthState>(
       stream: SupabaseService.client.auth.onAuthStateChange,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting || _showOnboarding == null) {
+        if (snapshot.connectionState == ConnectionState.waiting ||
+            _showOnboarding == null) {
           return const Scaffold(
             body: Center(
               child: CircularProgressIndicator(

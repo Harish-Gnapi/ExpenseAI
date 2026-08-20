@@ -375,7 +375,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: Theme.of(context).brightness == Brightness.dark
-              ? const [Color(0xFF1A1730), Color(0xFF0F0E1C)]
+              ? const [AppColors.surfaceCard, AppColors.surface]
               : [
                   AppColors.primaryStart.withOpacity(0.08),
                   AppColors.primaryEnd.withOpacity(0.04),

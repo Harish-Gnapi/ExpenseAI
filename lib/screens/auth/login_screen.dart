@@ -198,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen>
           backgroundColor: Color.lerp(
             Theme.of(context).scaffoldBackgroundColor,
             Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF080C20)
+                ? AppColors.background
                 : const Color(0xFFF0F2FA),
             t * 0.3,
           ),

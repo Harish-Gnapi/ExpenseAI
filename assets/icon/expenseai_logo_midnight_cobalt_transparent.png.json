@@ -1,0 +1,4 @@
+{
+  "approved": false,
+  "prompt": "Use case: background-extraction\nAsset type: production app logo with genuine transparent alpha\nInput image: the supplied Midnight Cobalt ExpenseAI logo is the edit target.\nPrimary request: remove the entire pale checkerboard background and replace it with true transparent pixels. Preserve the blue circular circuit-board and rising-arrow mark exactly: same geometry, color, scale, placement, antialiasing, and edge quality.\nConstraints: change only the background; preserve every part of the blue mark; output a square PNG with genuine alpha transparency; clean smooth edges; no white matte or checkerboard pixels; no shadow; no outline; no text; no watermark."
+}

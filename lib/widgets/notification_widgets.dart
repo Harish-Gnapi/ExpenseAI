@@ -21,7 +21,7 @@ class NotificationPermissionBanner extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
+              colors: [AppColors.surfaceCard, AppColors.surface],
             ),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(

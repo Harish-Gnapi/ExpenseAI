@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 const String supabaseUrl = 'https://meyfqiuebfayhuxfnmns.supabase.co';
 
 // ─── Gemini API ───────────────────────────────────────────────────────────────
-const String geminiApiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: 'YOUR_GEMINI_API_KEY');
+const String geminiApiKey = String.fromEnvironment('GEMINI_API_KEY',
+    defaultValue: 'YOUR_GEMINI_API_KEY');
 const String supabaseAnonKey =
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1leWZxaXVlYmZheWh1eGZubW5zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyNzkyNDEsImV4cCI6MjA4ODg1NTI0MX0.PK5-XFf6dB96PAhipM19lh24XhNuZ-ZTawCWGMuCpDo';
 
@@ -15,79 +16,80 @@ class AppColors {
   AppColors._();
 
   // ── Brand — Electric Violet → Sky Cyan (unchanged, used by all themes) ──
-  static const Color primaryStart = Color(0xFF7C3AED);
-  static const Color primaryMid = Color(0xFF6366F1);
-  static const Color primaryEnd = Color(0xFF06B6D4);
+  static const Color primaryStart = Color(0xFF6C8CFF);
+  static const Color primaryMid = Color(0xFF7AA0FF);
+  static const Color primaryEnd = Color(0xFF8FB4FF);
 
   // ── Accent ────────────────────────────────────────────────────────────────
-  static const Color accent = Color(0xFFFF3055);
-  static const Color accentAlt = Color(0xFFFFCC00);
+  static const Color accent = Color(0xFFFF6B78);
+  static const Color accentAlt = Color(0xFFFFB86B);
 
   // ── V4B Dark surfaces  (from "Synthetic Prestige" DESIGN.md + mockup) ────
   // bg: #15121b  surface-low: #1d1a24  surface: #221e28  surface-high: #2c2833
-  static const Color background = Color(0xFF15121B); // was #06091A
-  static const Color surface = Color(0xFF1D1A24); // was #0C1126
-  static const Color surfaceCard = Color(0xFF221E28); // new — card bg
-  static const Color surfaceHigh = Color(0xFF2C2833); // new — elevated card
-  static const Color surfaceLight = Color(0xFF100D16); // lowest — deepest bg
-  static const Color surfaceBorder = Color(0xFF4A4455); // outline-variant
+  static const Color background = Color(0xFF090D14);
+  static const Color surface = Color(0xFF101722);
+  static const Color surfaceCard = Color(0xFF182233);
+  static const Color surfaceHigh = Color(0xFF202C3E);
+  static const Color surfaceLight = Color(0xFF0D131D);
+  static const Color surfaceBorder = Color(0xFF334155);
+  static const Color divider = Color(0xFF273244);
 
   // ── V4B Light surfaces (from "ExpenseAI Light Fidelity" DESIGN.md) ───────
-  static const Color lightBackground = Color(0xFFFEF7FF);
+  static const Color lightBackground = Color(0xFFF6F8FC);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceLow = Color(0xFFF9F1FF);
-  static const Color lightSurfaceCard = Color(0xFFF3EBFA);
-  static const Color lightBorder = Color(0xFFCCC3D8);
-  static const Color lightText = Color(0xFF1D1A24);
-  static const Color lightTextMuted = Color(0xFF4A4455);
-  static const Color lightOutline = Color(0xFF7B7487);
+  static const Color lightSurfaceLow = Color(0xFFEEF2F8);
+  static const Color lightSurfaceCard = Color(0xFFE8EDF5);
+  static const Color lightBorder = Color(0xFFCBD5E1);
+  static const Color lightText = Color(0xFF111827);
+  static const Color lightTextMuted = Color(0xFF475569);
+  static const Color lightOutline = Color(0xFF64748B);
 
   // ── Text (dark mode) ──────────────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFFE8DFEE); // on-surface
-  static const Color textSecondary = Color(0xFFCCC3D8); // on-surface-variant
-  static const Color textMuted = Color(0xFF958DA1); // outline
+  static const Color textPrimary = Color(0xFFF7F9FC);
+  static const Color textSecondary = Color(0xFFA7B0BF);
+  static const Color textMuted = Color(0xFF7F8A9B);
 
   // ── Category colors (unchanged — all screens use these) ──────────────────
-  static const Color food = Color(0xFFFF5757);
-  static const Color transport = Color(0xFF06B6D4);
-  static const Color entertainment = Color(0xFFFFCC00);
-  static const Color shopping = Color(0xFF8B5CF6);
-  static const Color bills = Color(0xFFFF8C42);
-  static const Color health = Color(0xFF10D9A0);
-  static const Color education = Color(0xFF3B82F6);
-  static const Color income = Color(0xFF10D9A0);
-  static const Color other = Color(0xFF6B7280);
+  static const Color food = Color(0xFFFF8A7A);
+  static const Color transport = Color(0xFF70A7FF);
+  static const Color entertainment = Color(0xFFFFC56F);
+  static const Color shopping = Color(0xFFA6A0FF);
+  static const Color bills = Color(0xFFFFA36C);
+  static const Color health = Color(0xFF66D2B0);
+  static const Color education = Color(0xFF6C8CFF);
+  static const Color income = Color(0xFF35C58A);
+  static const Color other = Color(0xFF8793A5);
 
   // ── Semantic ──────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF10D9A0);
-  static const Color warning = Color(0xFFFFCC00);
-  static const Color error = Color(0xFFFF5757);
+  static const Color success = Color(0xFF35C58A);
+  static const Color warning = Color(0xFFFFB86B);
+  static const Color error = Color(0xFFFF6B78);
 
   // ── AI Chat background (darkest — from mockup #050510) ───────────────────
-  static const Color chatBackground = Color(0xFF050510);
+  static const Color chatBackground = Color(0xFF070B11);
 
   // ── Gradient presets ──────────────────────────────────────────────────────
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [primaryStart, primaryEnd],
+    colors: [primaryStart, primaryMid],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient goldGradient = LinearGradient(
-    colors: [Color(0xFFFFE259), Color(0xFFFF9A00)],
+    colors: [Color(0xFFFFC77B), Color(0xFFFFB86B)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient accentGradient = LinearGradient(
-    colors: [accent, Color(0xFFFF6B3A)],
+    colors: [accent, Color(0xFFFF8791)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   // Hero card mesh gradient colors (used as radial overlay on hero card)
-  static const Color meshViolet = Color(0xFF7C3AED);
-  static const Color meshCyan = Color(0xFF06B6D4);
+  static const Color meshViolet = Color(0xFF526FCF);
+  static const Color meshCyan = Color(0xFF7AA0FF);
 
   // ── AMOLED theme ──────────────────────────────────────────────────────────
   static const Color amoledBg = Color(0xFF000000);
@@ -96,22 +98,22 @@ class AppColors {
   static const Color amoledBorder = Color(0xFF2A2A2A);
 
   // ── Purple theme ──────────────────────────────────────────────────────────
-  static const Color purpleBg = Color(0xFF0F0520);
-  static const Color purpleSurface = Color(0xFF1A0A35);
-  static const Color purpleCard = Color(0xFF220D45);
-  static const Color purpleBorder = Color(0xFF3D1A7A);
+  static const Color purpleBg = background;
+  static const Color purpleSurface = surface;
+  static const Color purpleCard = surfaceCard;
+  static const Color purpleBorder = surfaceBorder;
 
   // ── Ocean theme ───────────────────────────────────────────────────────────
-  static const Color oceanBg = Color(0xFF051525);
-  static const Color oceanSurface = Color(0xFF0A2035);
-  static const Color oceanCard = Color(0xFF0D2A45);
-  static const Color oceanBorder = Color(0xFF1A4A6A);
+  static const Color oceanBg = background;
+  static const Color oceanSurface = surface;
+  static const Color oceanCard = surfaceCard;
+  static const Color oceanBorder = surfaceBorder;
 
   // ── Forest theme ──────────────────────────────────────────────────────────
-  static const Color forestBg = Color(0xFF051510);
-  static const Color forestSurface = Color(0xFF0A2018);
-  static const Color forestCard = Color(0xFF0D2A20);
-  static const Color forestBorder = Color(0xFF1A4A30);
+  static const Color forestBg = background;
+  static const Color forestSurface = surface;
+  static const Color forestCard = surfaceCard;
+  static const Color forestBorder = surfaceBorder;
 }
 
 // ─── Typography Scale (Inter — from DESIGN.md) ───────────────────────────────

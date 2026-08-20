@@ -128,7 +128,7 @@ class _CategoriesScreenState extends State<CategoriesScreen>
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF161625), Color(0xFF0F0F1A)],
+          colors: [AppColors.surfaceCard, AppColors.surface],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

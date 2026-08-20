@@ -380,14 +380,14 @@ class _CoachScreenState extends State<CoachScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF3055), AppColors.primaryStart],
+          colors: [AppColors.error, AppColors.primaryStart],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFF3055).withOpacity(0.2),
+            color: AppColors.error.withOpacity(0.16),
             blurRadius: 12,
             offset: const Offset(0, 6),
           ),

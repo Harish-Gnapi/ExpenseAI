@@ -2116,22 +2116,19 @@ class _ConfettiPainter extends CustomPainter {
     final double radius = 35 + progress * 25;
     final double maxOpacity = (1.0 - progress).clamp(0.0, 1.0);
     
-    final colors = [
-      Colors.greenAccent,
-      Colors.blueAccent,
-      Colors.orangeAccent,
-      Colors.purpleAccent,
-      Colors.pinkAccent,
-      Colors.yellowAccent,
+    const colors = [
+      AppColors.primaryStart,
+      AppColors.primaryEnd,
+      AppColors.accentAlt,
     ];
     
-    for (int i = 0; i < 12; i++) {
-      final angle = (i * 30) * math.pi / 180;
+    for (int i = 0; i < 6; i++) {
+      final angle = (i * 60) * math.pi / 180;
       final x = center.dx + radius * math.cos(angle);
       final y = center.dy + radius * math.sin(angle);
       
       paint.color = colors[i % colors.length].withOpacity(maxOpacity);
-      final double particleSize = 4 * (1.0 - progress * 0.5);
+      final double particleSize = 2.5 * (1.0 - progress * 0.5);
       canvas.drawCircle(Offset(x, y), particleSize, paint);
     }
   }
