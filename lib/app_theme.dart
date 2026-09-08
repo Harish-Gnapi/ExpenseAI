@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'providers/theme_provider.dart';
 import 'utils/constants.dart';
@@ -27,11 +26,11 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme => _dark(
-        background: AppColors.background,
-        surface: AppColors.surface,
-        card: AppColors.surfaceCard,
-        border: AppColors.surfaceBorder,
-      );
+    background: AppColors.background,
+    surface: AppColors.surface,
+    card: AppColors.surfaceCard,
+    border: AppColors.surfaceBorder,
+  );
 
   static ThemeData _dark({
     required Color background,
@@ -119,7 +118,8 @@ class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
     );
-    final textTheme = GoogleFonts.interTextTheme(seed.textTheme).apply(
+    final textTheme = seed.textTheme.apply(
+      fontFamily: 'Outfit',
       bodyColor: textPrimary,
       displayColor: textPrimary,
     );
@@ -138,12 +138,13 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 20,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: TextStyle(
+          fontFamily: 'Outfit',
           color: textPrimary,
           fontSize: 21,
           height: 1.2,
           letterSpacing: -.35,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         ),
         iconTheme: IconThemeData(color: textPrimary, size: 22),
         actionsIconTheme: IconThemeData(color: textPrimary, size: 22),
@@ -154,7 +155,7 @@ class AppTheme {
         elevation: 0,
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(color: border.withValues(alpha: .72), width: .8),
         ),
       ),
@@ -171,8 +172,10 @@ class AppTheme {
         labelStyle: TextStyle(color: textSecondary),
         hintStyle: TextStyle(color: textSecondary.withValues(alpha: .78)),
         errorStyle: TextStyle(color: scheme.error),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
         border: _inputBorder(border),
         enabledBorder: _inputBorder(border),
         disabledBorder: _inputBorder(border.withValues(alpha: .45)),
@@ -190,9 +193,12 @@ class AppTheme {
           disabledForegroundColor: textSecondary,
           elevation: 0,
           shadowColor: Colors.transparent,
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontFamily: 'Outfit',
+            fontWeight: FontWeight.w500,
+          ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
         ),
       ),
@@ -202,9 +208,12 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           foregroundColor: AppColors.primaryStart,
           side: BorderSide(color: border),
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          textStyle: TextStyle(
+            fontFamily: 'Outfit',
+            fontWeight: FontWeight.w600,
+          ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
         ),
       ),
@@ -212,7 +221,10 @@ class AppTheme {
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
           foregroundColor: AppColors.primaryStart,
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          textStyle: TextStyle(
+            fontFamily: 'Outfit',
+            fontWeight: FontWeight.w600,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -237,13 +249,13 @@ class AppTheme {
         selectedColor: AppColors.primaryStart.withValues(alpha: .14),
         disabledColor: surface.withValues(alpha: .5),
         labelStyle: TextStyle(color: textPrimary, fontSize: 13),
-        secondaryLabelStyle:
-            const TextStyle(color: AppColors.primaryStart, fontSize: 13),
+        secondaryLabelStyle: const TextStyle(
+          color: AppColors.primaryStart,
+          fontSize: 13,
+        ),
         side: BorderSide(color: border),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: card,
@@ -271,7 +283,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(color: border),
         ),
       ),
@@ -285,9 +297,7 @@ class AppTheme {
         textColor: textPrimary,
         minTileHeight: 56,
         contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: card,
@@ -296,7 +306,8 @@ class AppTheme {
         elevation: 0,
         height: 72,
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => GoogleFonts.inter(
+          (states) => TextStyle(
+            fontFamily: 'Outfit',
             fontSize: 11,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
@@ -320,7 +331,7 @@ class AppTheme {
 
   static OutlineInputBorder _inputBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(24),
       borderSide: BorderSide(color: color, width: width),
     );
   }

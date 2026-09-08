@@ -34,6 +34,29 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setAccount" -> try {
+                        AppNotificationListenerService.setAccount(applicationContext,call.argument<String>("account"))
+                        result.success(null)
+                    } catch (_: Exception) { result.error("secure_storage_unavailable","Secure storage unavailable",null) }
+                    "acknowledge" -> try {
+                        AppNotificationListenerService.acknowledge(applicationContext,
+                            call.argument<String>("account")!!,call.argument<String>("id")!!)
+                        result.success(null)
+                    } catch (_: Exception) { result.error("ack_failed","Acknowledgement failed",null) }
+                    "captureHealth" -> try {
+                        result.success(AppNotificationListenerService.health(applicationContext))
+                    } catch (_: Exception) { result.success(true) }
+                    "updateWidget" -> try {
+                        val account=call.argument<String>("account")
+                        check(account==SecureNativeStore.read(applicationContext,"session").optString("account"))
+                        val values=call.argument<Map<String,String>>("values")!!
+                        SecureNativeStore.write(applicationContext,"widget",org.json.JSONObject(values))
+                        val legacy=getSharedPreferences("FlutterSharedPreferences",MODE_PRIVATE).edit()
+                        for (key in values.keys) { legacy.remove("flutter.$key"); legacy.remove("widget_$key") }
+                        check(legacy.commit())
+                        ExpenseWidget.updateAllWidgets(applicationContext)
+                        result.success(null)
+                    } catch (_: Exception) { result.error("widget_unavailable","Widget unavailable",null) }
                     "isPermissionGranted" -> result.success(isNotificationListenerEnabled())
                     "requestPermission" -> {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

@@ -117,3 +117,8 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+# Local Android tooling downloaded for device verification.
+.local-tools/
+
+# Temporary Codex clipboard attachments.
+.codex-remote-attachments/

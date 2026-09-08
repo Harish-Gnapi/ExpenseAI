@@ -7,16 +7,12 @@ import '../providers/budget_provider.dart';
 import '../providers/app_lock_provider.dart';
 import '../services/csv_export_service.dart';
 import '../services/pdf_report_service.dart';
-import '../services/app_lock_service.dart';
 import '../services/supabase_service.dart';
+import '../services/diagnostics_service.dart';
 import '../utils/constants.dart';
 import 'budget_screen.dart';
-import 'emi_screen.dart';
-import 'tax_screen.dart';
 import 'categories_screen.dart';
 import 'lock_screen.dart';
-import 'achievements_screen.dart';
-import 'split_bill_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -86,7 +82,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: cs.onSurface,
                   fontSize: 17,
                   fontWeight: FontWeight.w700)),
-          content: Text('You will be returned to the login screen.',
+          content: Text(context.read<ExpenseProvider>().pendingSyncCount > 0
+              ? 'Some changes are only saved on this device. They will stay encrypted here until you sign back into this account. Uninstalling may lose them.'
+              : 'You will be returned to the login screen.',
               style: TextStyle(
                   color: cs.onSurface.withOpacity(0.6), fontSize: 13)),
           actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -338,63 +336,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               cs: cs,
               onTap: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const CategoriesScreen())),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // ── Finance Tools ───────────────────────────────────────────────
-          _buildSectionHeader('Finance Tools', cs),
-          _buildCard(
-            cs,
-            child: Column(
-              children: [
-                _buildNavRow(
-                  icon: Icons.account_balance_rounded,
-                  iconColor: const Color(0xFF10B981),
-                  title: 'EMI Tracker',
-                  subtitle: 'Track your active loan EMIs',
-                  cs: cs,
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const EMIScreen())),
-                ),
-                Divider(
-                    height: 1, color: cs.outline.withOpacity(0.15), indent: 70),
-                _buildNavRow(
-                  icon: Icons.account_balance_wallet_rounded,
-                  iconColor: const Color(0xFFF59E0B),
-                  title: '80C Tax Savings',
-                  subtitle: 'Track Section 80C investments',
-                  cs: cs,
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const TaxScreen())),
-                ),
-                Divider(
-                    height: 1, color: cs.outline.withOpacity(0.15), indent: 70),
-                _buildNavRow(
-                  icon: Icons.call_split_rounded,
-                  iconColor: AppColors.primaryEnd,
-                  title: 'Split Bills',
-                  subtitle: 'Create shared expense groups',
-                  cs: cs,
-                  onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const SplitBillScreen())),
-                ),
-                Divider(
-                    height: 1, color: cs.outline.withOpacity(0.15), indent: 70),
-                _buildNavRow(
-                  icon: Icons.emoji_events_outlined,
-                  iconColor: AppColors.warning,
-                  title: 'Achievements',
-                  subtitle: 'View your badges and level',
-                  cs: cs,
-                  onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const AchievementsScreen())),
-                ),
-              ],
             ),
           ),
           const SizedBox(height: 20),
@@ -670,6 +611,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 20),
 
           // ── Account ─────────────────────────────────────────────────────
+          SwitchListTile(
+            title: const Text('Share reliability diagnostics'),
+            subtitle: const Text('Optional error categories and app/device metadata via Firebase. No expense details, notification text, or account IDs.'),
+            value: DiagnosticsService.enabled,
+            onChanged: (value) async {
+              await DiagnosticsService.setEnabled(value);
+              if (mounted) setState(() {});
+            },
+          ),
           _buildSectionHeader('Account', cs),
           _buildCard(
             cs,

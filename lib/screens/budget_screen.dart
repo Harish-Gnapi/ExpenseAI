@@ -71,7 +71,7 @@ class BudgetScreen extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Tap any category to set or update its monthly budget limit.',
+                        'Set one monthly limit, then use categories as optional guardrails.',
                         style: TextStyle(
                             color: cs.onSurface.withOpacity(0.7),
                             fontSize: 13,
@@ -83,17 +83,36 @@ class BudgetScreen extends StatelessWidget {
                 ),
               ),
 
+              _OverallBudgetCard(
+                budgetAmount: budgetProvider.totalMonthlyBudget,
+                spentAmount: expenseProvider.monthlyTotal,
+                onEdit: () => _showOverallBudgetDialog(
+                  context,
+                  budgetProvider,
+                  budgetProvider.totalMonthlyBudget,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'CATEGORY LIMITS',
+                style: AppTextStyles.labelCaps.copyWith(
+                  color: cs.onSurface.withValues(alpha: .48),
+                ),
+              ),
+              const SizedBox(height: 10),
+
               // ── Category budget cards ─────────────────────────────────
-              ...ExpenseCategory.values.map((cat) {
-                final budget =
-                    budgetProvider.getBudgetAmount(cat.name);
+              ...ExpenseCategory.values
+                  .where((cat) => cat != ExpenseCategory.income)
+                  .map((cat) {
+                final budget = budgetProvider.getBudgetAmount(cat.name);
                 final spent = spending[cat] ?? 0.0;
                 return _BudgetCategoryCard(
                   category: cat,
                   budgetAmount: budget,
                   spentAmount: spent,
-                  onEdit: () => _showBudgetDialog(
-                      context, budgetProvider, cat, budget),
+                  onEdit: () =>
+                      _showBudgetDialog(context, budgetProvider, cat, budget),
                 );
               }),
             ],
@@ -101,6 +120,81 @@ class BudgetScreen extends StatelessWidget {
         },
       ),
     );
+  }
+
+  Future<void> _showOverallBudgetDialog(
+    BuildContext context,
+    BudgetProvider provider,
+    double currentBudget,
+  ) async {
+    final ctrl = TextEditingController(
+      text: currentBudget > 0 ? currentBudget.toStringAsFixed(0) : '',
+    );
+    String? error;
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Monthly spending limit'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Limit',
+              prefixText: '${AppStrings.currency} ',
+              errorText: error,
+              helperText: 'Used for your Home progress and spending pace.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final amount = double.tryParse(
+                        ctrl.text.trim().replaceAll(',', ''),
+                      );
+                      if (amount == null || amount <= 0) {
+                        setDialogState(
+                          () => error = 'Enter an amount greater than zero.',
+                        );
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      final saved = await provider.setOverallBudget(amount);
+                      if (!dialogContext.mounted) return;
+                      if (saved) {
+                        Navigator.pop(dialogContext);
+                      } else {
+                        setDialogState(() {
+                          saving = false;
+                          error = 'Could not save. Check your connection.';
+                        });
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save limit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
   }
 
   void _showBudgetDialog(
@@ -111,16 +205,13 @@ class BudgetScreen extends StatelessWidget {
   ) {
     final cs = Theme.of(context).colorScheme;
     final ctrl = TextEditingController(
-        text: currentBudget > 0
-            ? currentBudget.toStringAsFixed(0)
-            : '');
+        text: currentBudget > 0 ? currentBudget.toStringAsFixed(0) : '');
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: cs.surface,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
             Container(
@@ -148,14 +239,19 @@ class BudgetScreen extends StatelessWidget {
           children: [
             Text('Set monthly budget limit',
                 style: TextStyle(
-                    color: cs.onSurface.withOpacity(0.6), fontSize: 13, fontWeight: FontWeight.w500)),
+                    color: cs.onSurface.withOpacity(0.6),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500)),
             const SizedBox(height: 16),
             TextField(
               controller: ctrl,
               autofocus: true,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              style: TextStyle(color: cs.onSurface, fontSize: 22, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold),
               decoration: InputDecoration(
                 prefixText: '₹ ',
                 prefixStyle: TextStyle(
@@ -164,7 +260,9 @@ class BudgetScreen extends StatelessWidget {
                     fontWeight: FontWeight.bold),
                 hintText: '0',
                 hintStyle: TextStyle(
-                    color: cs.onSurface.withOpacity(0.3), fontSize: 22, fontWeight: FontWeight.bold),
+                    color: cs.onSurface.withOpacity(0.3),
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -181,8 +279,7 @@ class BudgetScreen extends StatelessWidget {
                       provider.removeBudget(category.name);
                     },
                     style: TextButton.styleFrom(
-                      backgroundColor:
-                          AppColors.accent.withOpacity(0.1),
+                      backgroundColor: AppColors.accent.withOpacity(0.1),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -215,14 +312,12 @@ class BudgetScreen extends StatelessWidget {
                   onPressed: () {
                     final val = double.tryParse(ctrl.text.trim());
                     if (val != null && val > 0) {
-                      provider.setBudget(
-                          category: category.name, amount: val);
+                      provider.setBudget(category: category.name, amount: val);
                     }
                     Navigator.pop(ctx);
                   },
                   style: TextButton.styleFrom(
-                    backgroundColor:
-                        AppColors.primaryStart.withOpacity(0.15),
+                    backgroundColor: AppColors.primaryStart.withOpacity(0.15),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -236,6 +331,143 @@ class BudgetScreen extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OverallBudgetCard extends StatelessWidget {
+  const _OverallBudgetCard({
+    required this.budgetAmount,
+    required this.spentAmount,
+    required this.onEdit,
+  });
+
+  final double budgetAmount;
+  final double spentAmount;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final configured = budgetAmount > 0;
+    final progress =
+        configured ? (spentAmount / budgetAmount).clamp(0.0, 1.0) : 0.0;
+    final remaining = (budgetAmount - spentAmount).clamp(0.0, double.infinity);
+    final over = configured && spentAmount > budgetAmount;
+    final statusColor = over ? AppColors.error : AppColors.primaryStart;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onEdit,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: cs.outline.withValues(alpha: .55)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: statusColor,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Monthly spending limit',
+                          style: TextStyle(
+                            color: cs.onSurface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          configured
+                              ? '${CurrencyFormatter.format(remaining)} remaining'
+                              : 'Set a clear limit for the month',
+                          style: TextStyle(
+                            color: cs.onSurfaceVariant,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.edit_outlined,
+                      color: cs.onSurfaceVariant, size: 19),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Text(
+                configured ? CurrencyFormatter.format(budgetAmount) : 'Not set',
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 28,
+                  height: 1,
+                  letterSpacing: -.7,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (configured) ...[
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7,
+                    color: statusColor,
+                    backgroundColor: cs.outlineVariant,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${CurrencyFormatter.format(spentAmount)} spent',
+                      style: TextStyle(
+                        color: cs.onSurfaceVariant,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      over
+                          ? '${CurrencyFormatter.format(spentAmount - budgetAmount)} over'
+                          : '${(progress * 100).round()}% used',
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -291,8 +523,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                     color: category.color.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child:
-                      Icon(category.icon, color: category.color, size: 18),
+                  child: Icon(category.icon, color: category.color, size: 18),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -347,8 +578,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Icon(Icons.edit_rounded,
-                    size: 16,
-                    color: cs.onSurface.withOpacity(0.3)),
+                    size: 16, color: cs.onSurface.withOpacity(0.3)),
               ],
             ),
             if (hasBudget) ...[
@@ -357,9 +587,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: Stack(
                   children: [
-                    Container(
-                        height: 5,
-                        color: cs.onSurface.withOpacity(0.08)),
+                    Container(height: 5, color: cs.onSurface.withOpacity(0.08)),
                     FractionallySizedBox(
                       widthFactor: progress,
                       child: Container(
@@ -391,8 +619,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color:
-                            AppColors.accent.withOpacity(0.1),
+                        color: AppColors.accent.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Text('OVER BUDGET',

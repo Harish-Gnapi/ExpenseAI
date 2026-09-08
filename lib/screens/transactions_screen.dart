@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import '../models/expense.dart';
-import '../utils/constants.dart';
+
 import '../utils/formatters.dart';
 import '../widgets/expense_card.dart';
+import '../widgets/expense_sync_banner.dart';
+import '../utils/transitions.dart';
 import 'edit_expense_screen.dart';
+import 'insights_screen.dart';
 
-enum _Filter { all, today, week, month }
+enum _Filter { all, review, today, week, month }
 
 enum _Sort { dateDesc, dateAsc, amountDesc, amountAsc }
 
 class TransactionsScreen extends StatefulWidget {
-  const TransactionsScreen({super.key});
+  const TransactionsScreen({super.key, this.showReviewQueue = false});
+
+  final bool showReviewQueue;
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -20,8 +27,18 @@ class TransactionsScreen extends StatefulWidget {
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
   String _search = '';
-  _Filter _filter = _Filter.all;
+  late _Filter _filter;
   _Sort _sort = _Sort.dateDesc;
+  ExpenseSource? _source;
+  String _type = 'All';
+  bool _reviewOnly = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _filter = _Filter.all;
+    _reviewOnly = widget.showReviewQueue;
+  }
 
   List<Expense> _applyFilter(List<Expense> expenses) {
     final now = DateTime.now();
@@ -33,14 +50,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return expenses.where((e) {
       // ── Smart search ────────────────────────────────────────────────────
       if (!smartSearch(e)) return false;
+      if (_reviewOnly && e.reviewStatus != ExpenseReviewStatus.needsReview)
+        return false;
+      if (_source != null && e.source != _source) return false;
+      if (_type == 'Income' && e.category.name != 'income') return false;
+      if (_type == 'Expense' && e.category.name == 'income') return false;
 
       // ── Time filter ─────────────────────────────────────────────────────
       final d = DateTime(e.date.year, e.date.month, e.date.day);
       switch (_filter) {
+        case _Filter.review:
+          return e.reviewStatus == ExpenseReviewStatus.needsReview;
         case _Filter.today:
           return d == today;
         case _Filter.week:
-          return today.difference(d).inDays < 7;
+          return today.difference(d).inDays >= 0 &&
+              today.difference(d).inDays < 7;
         case _Filter.month:
           return e.date.year == now.year && e.date.month == now.month;
         case _Filter.all:
@@ -110,6 +135,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     switch (f) {
       case _Filter.all:
         return 'All';
+      case _Filter.review:
+        return 'Needs review';
       case _Filter.today:
         return 'Today';
       case _Filter.week:
@@ -122,9 +149,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void _openEdit(BuildContext context, Expense expense) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => EditExpenseScreen(expense: expense),
-      ),
+      MaterialPageRoute(builder: (_) => EditExpenseScreen(expense: expense)),
     );
   }
 
@@ -132,412 +157,360 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Consumer<ExpenseProvider>(
-        builder: (context, provider, _) {
-          final filtered = _applyFilter(provider.expenses);
-          final sorted = _applySort(filtered);
-          final grouped = _groupByDate(sorted);
-
-          return CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              // ── App bar ────────────────────────────────────────────────
-              SliverAppBar(
-                pinned: true,
-                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                expandedHeight: 110,
-                flexibleSpace: FlexibleSpaceBar(
-                  titlePadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  title: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('Transactions',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
-                          )),
-                      Text(
-                        '${sorted.length} entries',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: cs.onSurface.withOpacity(0.4),
-                          fontWeight: FontWeight.w400,
+      body: SafeArea(
+        bottom: false,
+        child: Consumer<ExpenseProvider>(
+          builder: (context, provider, _) {
+            final sorted = _applySort(_applyFilter(provider.expenses));
+            final grouped = <String, List<Expense>>{};
+            for (final expense in sorted) {
+              grouped
+                  .putIfAbsent(
+                    DateFormat('MMMM, yyyy').format(expense.date),
+                    () => [],
+                  )
+                  .add(expense);
+            }
+            return CustomScrollView(
+              key: const PageStorageKey('transactions-scroll'),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Activity',
+                            style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // ── Search bar ─────────────────────────────────────────────
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: cs.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color: cs.outline.withOpacity(0.2), width: 0.5),
-                    ),
-                    child: TextField(
-                      onChanged: (v) => setState(() => _search = v),
-                      style: TextStyle(color: cs.onSurface, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Search or filter: >500, food, swiggy...',
-                        prefixIcon: Icon(Icons.search_rounded,
-                            color: cs.onSurface.withOpacity(0.4), size: 20),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 14),
-                      ),
+                        if (Navigator.canPop(context))
+                          IconButton(
+                            tooltip: 'Back',
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-
-              // ── Filter chips + sort ────────────────────────────────────
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: _Filter.values.map((f) {
-                              final selected = _filter == f;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: GestureDetector(
-                                  onTap: () =>
-                                      setState(() => _filter = f),
-                                  child: AnimatedContainer(
-                                    duration:
-                                        const Duration(milliseconds: 180),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: selected
-                                          ? AppColors.primaryStart
-                                          : cs.surface,
-                                      borderRadius:
-                                          BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: selected
-                                            ? AppColors.primaryStart
-                                            : cs.outline.withOpacity(0.3),
-                                        width: selected ? 0 : 0.5,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      _filterLabel(f),
-                                      style: TextStyle(
-                                        color: selected
-                                            ? Colors.white
-                                            : cs.onSurface.withOpacity(0.6),
-                                        fontSize: 12,
-                                        fontWeight: selected
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
+                if (provider.isSyncing ||
+                    provider.pendingSyncCount > 0 ||
+                    provider.loadError != null)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    sliver: SliverToBoxAdapter(
+                      child: ExpenseSyncBanner(provider: provider),
+                    ),
+                  ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(40),
+                            child: TextField(
+                              onChanged: (value) =>
+                                  setState(() => _search = value),
+                              style: TextStyle(
+                                color: cs.onSurface,
+                                fontSize: 14,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Search transactions',
+                                prefixIcon: Icon(
+                                  Icons.search_rounded,
+                                  size: 21,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                filled: true,
+                                fillColor: cs.surface,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(40),
+                                  borderSide: BorderSide(color: cs.primary),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<_Sort>(
+                          tooltip: 'Sort transactions',
+                          initialValue: _sort,
+                          onSelected: (value) => setState(() => _sort = value),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: _Sort.dateDesc,
+                              child: Text('Newest first'),
+                            ),
+                            PopupMenuItem(
+                              value: _Sort.dateAsc,
+                              child: Text('Oldest first'),
+                            ),
+                            PopupMenuItem(
+                              value: _Sort.amountDesc,
+                              child: Text('Highest amount'),
+                            ),
+                            PopupMenuItem(
+                              value: _Sort.amountAsc,
+                              child: Text('Lowest amount'),
+                            ),
+                          ],
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: cs.surface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.tune_rounded, size: 21),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                    child: Row(
+                      children: [
+                        _menu<_Filter>(
+                          label: _reviewOnly ? 'Needs review' : 'Status',
+                          selected: _reviewOnly,
+                          options: const {
+                            _Filter.all: 'All statuses',
+                            _Filter.review: 'Needs review',
+                          },
+                          onChanged: (v) =>
+                              setState(() => _reviewOnly = v == _Filter.review),
+                        ),
+                        _menu<_Filter>(
+                          label:
+                              _filter == _Filter.all ||
+                                  _filter == _Filter.review
+                              ? 'Date'
+                              : _filterLabel(_filter),
+                          selected:
+                              _filter != _Filter.all &&
+                              _filter != _Filter.review,
+                          options: const {
+                            _Filter.all: 'All dates',
+                            _Filter.today: 'Today',
+                            _Filter.week: 'This week',
+                            _Filter.month: 'This month',
+                          },
+                          onChanged: (v) => setState(() => _filter = v),
+                        ),
+                        _menu<String>(
+                          label: _source == null ? 'Source' : _source!.name,
+                          selected: _source != null,
+                          options: const {
+                            'all': 'All sources',
+                            'manual': 'Manual',
+                            'notification': 'Automatic',
+                            'receipt': 'Receipt',
+                          },
+                          onChanged: (v) => setState(
+                            () => _source = v == 'all'
+                                ? null
+                                : ExpenseSource.values.byName(v),
+                          ),
+                        ),
+                        _menu<String>(
+                          label: _type == 'All' ? 'Type' : _type,
+                          selected: _type != 'All',
+                          options: const {
+                            'All': 'All types',
+                            'Income': 'Income',
+                            'Expense': 'Expense',
+                          },
+                          onChanged: (v) => setState(() => _type = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (provider.isLoading)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else if (sorted.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(32, 60, 32, 40),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: 34,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 18),
+                          Text(
+                            provider.expenses.isEmpty
+                                ? 'Your activity starts here'
+                                : 'No matching transactions',
+                            style: TextStyle(
+                              color: cs.onSurface,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            provider.expenses.isEmpty
+                                ? 'Add an expense to see your spending, all in one place.'
+                                : 'Try another search or adjust your filters.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 14,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  SliverList.list(
+                    children: grouped.entries
+                        .map(
+                          (group) => Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    0,
+                                    8,
+                                    8,
+                                  ),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      spacing: 12,
+                                      runSpacing: 6,
+                                      children: [
+                                        Text(
+                                          group.key,
+                                          style: TextStyle(
+                                            color: cs.onSurface,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w300,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Net ${CurrencyFormatter.format(group.value.fold<double>(0, (sum, e) => sum + (e.category.name == 'income' ? e.amount : -e.amount)))} INR',
+                                          style: TextStyle(
+                                            color: cs.onSurfaceVariant,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              );
-                            }).toList(),
+                                ...group.value.map(
+                                  (expense) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 3),
+                                    child: ExpenseCard(
+                                      expense: expense,
+                                      onDelete: () =>
+                                          provider.deleteExpense(expense.id),
+                                      onTap: () => _openEdit(context, expense),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        )
+                        .toList(),
+                  ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        sharedAxisRoute(const InsightsScreen()),
                       ),
-                      const SizedBox(width: 8),
-                      _buildSortButton(cs),
-                    ],
+                      icon: const Icon(Icons.insights_outlined, size: 18),
+                      label: const Text('Spending insights'),
+                    ),
                   ),
                 ),
-              ),
-
-              // ── Month total banner ─────────────────────────────────────
-              SliverToBoxAdapter(
-                child: _buildMonthBanner(provider, cs),
-              ),
-
-              // ── Grouped transactions ───────────────────────────────────
-              if (provider.isLoading)
-                const SliverFillRemaining(
-                  child: Center(
-                    child: CircularProgressIndicator(
-                        color: AppColors.primaryStart, strokeWidth: 2),
-                  ),
-                )
-              else if (sorted.isEmpty)
-                SliverFillRemaining(child: _buildEmpty(cs))
-              else
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final keys = grouped.keys.toList();
-                      if (index >= keys.length) return null;
-                      final dateKey = keys[index];
-                      final items = grouped[dateKey]!;
-                      return _buildDateGroup(
-                          dateKey, items, provider, context);
-                    },
-                    childCount: grouped.length,
-                  ),
-                ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 100)),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildSortButton(ColorScheme cs) {
-    return PopupMenuButton<_Sort>(
-      onSelected: (s) => setState(() => _sort = s),
-      color: cs.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: cs.outline.withOpacity(0.3), width: 0.5),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.sort_rounded,
-                size: 15, color: cs.onSurface.withOpacity(0.6)),
-            const SizedBox(width: 4),
-            Text('Sort',
-                style: TextStyle(
-                    color: cs.onSurface.withOpacity(0.6),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500)),
-          ],
+                SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ],
+            );
+          },
         ),
       ),
-      itemBuilder: (_) => [
-        _sortItem(_Sort.dateDesc, 'Newest first',
-            Icons.arrow_downward_rounded, cs),
-        _sortItem(_Sort.dateAsc, 'Oldest first',
-            Icons.arrow_upward_rounded, cs),
-        _sortItem(_Sort.amountDesc, 'Highest amount',
-            Icons.trending_up_rounded, cs),
-        _sortItem(_Sort.amountAsc, 'Lowest amount',
-            Icons.trending_down_rounded, cs),
-      ],
     );
   }
 
-  PopupMenuItem<_Sort> _sortItem(
-      _Sort value, String label, IconData icon, ColorScheme cs) {
-    final selected = _sort == value;
-    return PopupMenuItem(
-      value: value,
-      child: Row(
-        children: [
-          Icon(icon,
-              size: 16,
-              color: selected
-                  ? AppColors.primaryStart
-                  : cs.onSurface.withOpacity(0.5)),
-          const SizedBox(width: 10),
-          Text(label,
-              style: TextStyle(
-                  color: selected ? AppColors.primaryStart : cs.onSurface,
-                  fontSize: 13,
-                  fontWeight:
-                      selected ? FontWeight.w700 : FontWeight.w400)),
-          if (selected) ...[
-            const Spacer(),
-            Icon(Icons.check_rounded,
-                size: 14, color: AppColors.primaryStart),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMonthBanner(ExpenseProvider provider, ColorScheme cs) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? const [AppColors.surfaceCard, AppColors.surface]
-              : [
-                  AppColors.primaryStart.withOpacity(0.08),
-                  AppColors.primaryEnd.withOpacity(0.04),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: AppColors.primaryStart.withOpacity(0.2), width: 1),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('This month',
-                  style: TextStyle(
-                      color: cs.onSurface.withOpacity(0.4),
-                      fontSize: 11,
-                      letterSpacing: 0.5)),
-              const SizedBox(height: 4),
-              ShaderMask(
-                shaderCallback: (b) => AppColors.goldGradient.createShader(b),
-                child: Text(
-                  CurrencyFormatter.format(provider.monthlyTotal),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('Transactions',
-                  style: TextStyle(
-                      color: cs.onSurface.withOpacity(0.4),
-                      fontSize: 11,
-                      letterSpacing: 0.5)),
-              const SizedBox(height: 4),
-              Text(
-                '${provider.expenses.length}',
-                style: TextStyle(
-                  color: cs.onSurface,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDateGroup(String dateKey, List<Expense> items,
-      ExpenseProvider provider, BuildContext context) {
+  Widget _menu<T>({
+    required String label,
+    required bool selected,
+    required Map<T, String> options,
+    required ValueChanged<T> onChanged,
+  }) {
     final cs = Theme.of(context).colorScheme;
-    final dayTotal = items.fold<double>(0, (s, e) => s + e.amount);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: PopupMenuButton<T>(
+        tooltip: label,
+        onSelected: onChanged,
+        itemBuilder: (_) => options.entries
+            .map((e) => PopupMenuItem<T>(value: e.key, child: Text(e.value)))
+            .toList(),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: selected ? cs.primaryContainer : cs.surface,
+            borderRadius: BorderRadius.circular(32),
+          ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(dateKey,
-                  style: TextStyle(
-                    color: cs.onSurface.withOpacity(0.4),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  )),
-              Text(CurrencyFormatter.format(dayTotal),
-                  style: TextStyle(
-                    color: cs.onSurface.withOpacity(0.6),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  )),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? cs.primary : cs.onSurface,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: selected ? cs.primary : cs.onSurface,
+              ),
             ],
           ),
         ),
-        ...items.map((e) => Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
-              child: ExpenseCard(
-                expense: e,
-                onDelete: () => provider.deleteExpense(e.id),
-                onTap: () => _openEdit(context, e),
-              ),
-            )),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-
-  Widget _buildEmpty(ColorScheme cs) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.primaryStart.withOpacity(0.15),
-                  AppColors.primaryEnd.withOpacity(0.08),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(
-                  color: AppColors.primaryStart.withOpacity(0.2)),
-            ),
-            child: const Icon(Icons.search_off_rounded,
-                color: AppColors.primaryStart, size: 34),
-          ),
-          const SizedBox(height: 20),
-          Text('No transactions found',
-              style: TextStyle(
-                  color: cs.onSurface,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text(
-            'Try a different filter or search term',
-            style: TextStyle(
-                color: cs.onSurface.withOpacity(0.4), fontSize: 13),
-          ),
-        ],
       ),
     );
-  }
-
-  Map<String, List<Expense>> _groupByDate(List<Expense> expenses) {
-    final map = <String, List<Expense>>{};
-    for (final e in expenses) {
-      final key = _formatDateKey(e.date);
-      map.putIfAbsent(key, () => []).add(e);
-    }
-    return map;
-  }
-
-  String _formatDateKey(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final d = DateTime(date.year, date.month, date.day);
-    final diff = today.difference(d).inDays;
-    if (diff == 0) return 'TODAY';
-    if (diff == 1) return 'YESTERDAY';
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${date.day} ${months[date.month - 1]}'.toUpperCase();
   }
 }

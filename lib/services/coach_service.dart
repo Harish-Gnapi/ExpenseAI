@@ -1,7 +1,7 @@
 // ── filename: lib/services/coach_service.dart ──
 import 'dart:async';
 import 'package:timezone/timezone.dart' as tz;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'secure_legacy_preferences.dart';
 import '../models/coach_goal.dart';
 import '../models/coach_profile.dart';
 import '../models/coach_manual_saving.dart';
@@ -63,8 +63,7 @@ class CoachService {
 
   static Future<int> getSalaryDay(String userId) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final localVal = prefs.getInt('salary_day_$userId');
+      final localVal = int.tryParse(await SecureLegacyPreferences.read('salary_day_$userId') ?? '');
       if (localVal != null) return localVal;
     } catch (_) {}
     return 31; // Default: end of month
@@ -72,8 +71,7 @@ class CoachService {
 
   static Future<void> saveSalaryDayLocal(String userId, int day) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('salary_day_$userId', day);
+      await SecureLegacyPreferences.write('salary_day_$userId', day.toString());
     } catch (_) {}
   }
 

@@ -44,6 +44,10 @@ create table if not exists public.transactions (
   notes               text,
   merchant            text,                        -- V2: extracted merchant name
   custom_category_id  uuid,
+  source              text not null default 'manual'
+                      check (source in ('manual', 'notification', 'receipt')),
+  review_status       text not null default 'confirmed'
+                      check (review_status in ('confirmed', 'needsReview')),
   created_at          timestamptz default now() not null
 );
 
@@ -56,6 +60,7 @@ end $$;
 create index if not exists transactions_user_id_idx  on public.transactions(user_id);
 create index if not exists transactions_date_idx      on public.transactions(date desc);
 create index if not exists transactions_merchant_idx  on public.transactions(user_id, merchant);
+create index if not exists transactions_review_queue_idx on public.transactions(user_id, review_status, date desc);
 
 alter table public.transactions enable row level security;
 

@@ -6,6 +6,8 @@ import '../services/budget_service.dart';
 import '../services/supabase_service.dart';
 
 class BudgetProvider extends ChangeNotifier {
+  static const overallCategory = '__overall__';
+
   final BudgetService _service = BudgetService();
 
   List<Budget> _budgets = [];
@@ -39,8 +41,7 @@ class BudgetProvider extends ChangeNotifier {
     final now = DateTime.now();
     _isLoading = true;
     notifyListeners();
-    _budgets =
-        await _service.getBudgets(month: now.month, year: now.year);
+    _budgets = await _service.getBudgets(month: now.month, year: now.year);
     _isLoading = false;
     notifyListeners();
   }
@@ -55,7 +56,21 @@ class BudgetProvider extends ChangeNotifier {
   double getBudgetAmount(String category) =>
       getBudgetFor(category)?.amount ?? 0;
 
-  Future<void> setBudget({
+  /// Uses an explicit monthly limit when present, otherwise falls back to the
+  /// sum of category limits for users created before the overall limit existed.
+  double get totalMonthlyBudget {
+    final overall = getBudgetAmount(overallCategory);
+    if (overall > 0) return overall;
+    return _budgets
+        .where((budget) =>
+            budget.category != overallCategory && budget.category != 'income')
+        .fold<double>(0, (sum, budget) => sum + budget.amount);
+  }
+
+  Future<bool> setOverallBudget(double amount) =>
+      setBudget(category: overallCategory, amount: amount);
+
+  Future<bool> setBudget({
     required String category,
     required double amount,
   }) async {
@@ -66,7 +81,7 @@ class BudgetProvider extends ChangeNotifier {
       month: now.month,
       year: now.year,
     );
-    if (budget == null) return;
+    if (budget == null) return false;
 
     final idx = _budgets.indexWhere((b) => b.category == category);
     if (idx >= 0) {
@@ -75,6 +90,7 @@ class BudgetProvider extends ChangeNotifier {
       _budgets = [..._budgets, budget];
     }
     notifyListeners();
+    return true;
   }
 
   Future<void> removeBudget(String category) async {

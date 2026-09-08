@@ -1,0 +1,246 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:expense_tracker/app_theme.dart';
+import 'package:expense_tracker/models/category.dart';
+import 'package:expense_tracker/models/expense.dart';
+import 'package:expense_tracker/providers/expense_provider.dart';
+import 'package:expense_tracker/services/merchant_category_matcher.dart';
+import 'package:expense_tracker/widgets/app_tab_frame.dart';
+import 'package:expense_tracker/widgets/expense_card.dart';
+import 'package:expense_tracker/screens/transactions_screen.dart';
+import '../integration_test/design_reference_test.dart' show ReferenceExpenses;
+
+class RecordingExpenses extends ReferenceExpenses {
+  Expense? saved;
+  bool fail = false;
+  @override
+  Future<void> addExpense({
+    required String title,
+    required double amount,
+    required ExpenseCategory category,
+    required DateTime date,
+    String? notes,
+    String? customCategoryId,
+    String? merchant,
+    ExpenseSource source = ExpenseSource.manual,
+    ExpenseReviewStatus reviewStatus = ExpenseReviewStatus.confirmed,
+  }) async {
+    if (fail) throw StateError('test failure');
+    saved = Expense(
+      id: 'saved',
+      title: title,
+      amount: amount,
+      category: category,
+      date: date,
+      notes: notes,
+      merchant: merchant,
+      source: source,
+    );
+  }
+}
+
+Future<void> openEntry(WidgetTester tester, RecordingExpenses data) async {
+  await tester.pumpWidget(
+    ChangeNotifierProvider<ExpenseProvider>.value(
+      value: data,
+      child: MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showQuickExpenseEntry(context),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test(
+    'matching is conservative and Uncategorized persists separately from Other',
+    () {
+      for (final merchant in ['', 'Unknown', 'Superuber shop']) {
+        expect(
+          MerchantCategoryMatcher.match(merchant),
+          ExpenseCategory.uncategorized,
+        );
+      }
+      expect(
+        MerchantCategoryMatcher.match('UBER * TRIP'),
+        ExpenseCategory.transport,
+      );
+      expect(
+        MerchantCategoryMatcher.match('Zomato Delivery'),
+        ExpenseCategory.food,
+      );
+      final expense = Expense(
+        id: 'x',
+        title: 'Uncategorized',
+        amount: 12,
+        category: ExpenseCategory.uncategorized,
+        date: DateTime(2026),
+      );
+      expect(
+        Expense.fromJson(expense.toJson()).category,
+        ExpenseCategory.uncategorized,
+      );
+      expect(ExpenseCategory.fromString('other'), ExpenseCategory.other);
+    },
+  );
+  testWidgets(
+    'amount-only entry saves Uncategorized and hidden details stay hidden',
+    (tester) async {
+      final data = RecordingExpenses();
+      await openEntry(tester, data);
+      expect(find.text('Uncategorized'), findsOneWidget);
+      expect(find.text('Scan receipt with AI'), findsNothing);
+      expect(find.text('Date & time'), findsNothing);
+      expect(find.byKey(const ValueKey('entry-notes')), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('entry-amount')),
+        '12.50',
+      );
+      await tester.tap(find.text('SAVE EXPENSE'));
+      await tester.pumpAndSettle();
+      expect(data.saved?.amount, 12.5);
+      expect(data.saved?.category, ExpenseCategory.uncategorized);
+      expect(data.saved?.merchant, isNull);
+      expect(data.saved?.source, ExpenseSource.manual);
+    },
+  );
+  testWidgets('manual category wins and details survive collapsing', (
+    tester,
+  ) async {
+    await openEntry(tester, RecordingExpenses());
+    await tester.enterText(
+      find.byKey(const ValueKey('entry-merchant')),
+      'Uber',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Suggested: Transport'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('category-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('category-food')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('entry-merchant')),
+      'Netflix',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Food & Dining'), findsOneWidget);
+    expect(find.text('Suggested: Entertainment'), findsNothing);
+    await tester.tap(find.text('More details'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('entry-notes')));
+    await tester.enterText(
+      find.byKey(const ValueKey('entry-notes')),
+      'Keep this note',
+    );
+    await tester.ensureVisible(find.text('Less details'));
+    await tester.tap(find.text('Less details'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More details'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('entry-notes')))
+          .controller!
+          .text,
+      'Keep this note',
+    );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('invalid amount and save failure preserve the entry', (
+    tester,
+  ) async {
+    final data = RecordingExpenses()..fail = true;
+    await openEntry(tester, data);
+    await tester.tap(find.text('SAVE EXPENSE'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an amount greater than zero.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('entry-amount')), '42');
+    await tester.tap(find.text('SAVE EXPENSE'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not save.'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('entry-amount')))
+          .controller!
+          .text,
+      '42',
+    );
+  });
+  testWidgets(
+    'compact Activity shows a complete row and Type is independent of Source',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ExpenseProvider>(
+          create: (_) => ReferenceExpenses(),
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: AppTabFrame(
+              currentIndex: 1,
+              onTab: (_) {},
+              onAdd: () {},
+              body: const TransactionsScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final firstRow = tester.getRect(find.byType(ExpenseCard).first);
+      expect(
+        firstRow.bottom,
+        lessThan(
+          tester.getRect(find.byKey(const ValueKey('tab-viewport'))).bottom,
+        ),
+      );
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(-200, 0),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Type'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Type'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Income').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Monthly salary'), findsOneWidget);
+      expect(find.text('Coffee shop'), findsNothing);
+      await tester.ensureVisible(find.byTooltip('Source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Receipt').last);
+      await tester.pumpAndSettle();
+      expect(find.text('No matching transactions'), findsOneWidget);
+      await tester.ensureVisible(find.byTooltip('receipt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('receipt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All sources').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Monthly salary'), findsOneWidget);
+      expect(find.text('Coffee shop'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+

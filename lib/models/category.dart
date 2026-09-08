@@ -43,6 +43,11 @@ enum ExpenseCategory {
     icon: Icons.more_horiz_rounded,
     color: AppColors.other,
   ),
+  uncategorized(
+    label: 'Uncategorized',
+    icon: Icons.help_outline_rounded,
+    color: AppColors.textMuted,
+  ),
   income(
     label: 'Income',
     icon: Icons.add_chart_rounded,

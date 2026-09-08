@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../providers/budget_provider.dart';
 import '../utils/constants.dart';
 
 /// 3-screen onboarding flow shown only on first launch.
@@ -24,6 +26,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   final _budgetCtrl = TextEditingController();
   final FocusNode _budgetFocusNode = FocusNode();
   int _currentPage = 0;
+  bool _isCompleting = false;
+  String? _budgetError;
 
   static const _totalPages = 3;
 
@@ -59,10 +63,51 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     super.dispose();
   }
 
-  Future<void> _markComplete() async {
+  Future<void> _markComplete({bool saveBudget = true}) async {
+    if (_isCompleting) return;
+
+    final normalized = _budgetCtrl.text.trim().replaceAll(',', '');
+    final budget = normalized.isEmpty ? null : double.tryParse(normalized);
+    if (saveBudget &&
+        normalized.isNotEmpty &&
+        (budget == null || budget <= 0)) {
+      setState(() {
+        _budgetError = 'Enter a valid monthly budget greater than zero.';
+        _currentPage = 1;
+      });
+      await _pageCtrl.animateToPage(
+        1,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+
+    setState(() {
+      _isCompleting = true;
+      _budgetError = null;
+    });
+
+    if (saveBudget && budget != null) {
+      final saved =
+          await context.read<BudgetProvider>().setOverallBudget(budget);
+      if (!saved) {
+        if (!mounted) return;
+        setState(() => _isCompleting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Your budget could not be saved. Check your connection or skip for now.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_done', true);
-    widget.onComplete();
+    if (mounted) widget.onComplete();
   }
 
   void _next() {
@@ -119,7 +164,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: TextButton(
-                  onPressed: _markComplete,
+                  onPressed: _isCompleting
+                      ? null
+                      : () => _markComplete(saveBudget: false),
                   child: Text('Skip',
                       style: TextStyle(
                           color: cs.onSurface.withOpacity(0.4),
@@ -151,13 +198,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           width: isActive ? 24 : 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            gradient: isActive ? AppColors.primaryGradient : null,
-                            color: isActive ? null : cs.onSurface.withOpacity(0.15),
+                            gradient:
+                                isActive ? AppColors.primaryGradient : null,
+                            color: isActive
+                                ? null
+                                : cs.onSurface.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(4),
                             boxShadow: isActive
                                 ? [
                                     BoxShadow(
-                                      color: AppColors.primaryStart.withOpacity(0.35),
+                                      color: AppColors.primaryStart
+                                          .withOpacity(0.35),
                                       blurRadius: 8,
                                       spreadRadius: 1,
                                     ),
@@ -173,7 +224,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       width: double.infinity,
                       height: 56,
                       child: ElevatedButton(
-                        onPressed: _next,
+                        onPressed: _isCompleting ? null : _next,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.transparent,
                           shadowColor: Colors.transparent,
@@ -195,16 +246,25 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           ),
                           child: Container(
                             alignment: Alignment.center,
-                            child: Text(
-                              _currentPage == _totalPages - 1
-                                  ? 'Get Started'
-                                  : 'Continue',
-                              style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                  color: Colors.white),
-                            ),
+                            child: _isCompleting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    _currentPage == _totalPages - 1
+                                        ? 'Get Started'
+                                        : 'Continue',
+                                    style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                        color: Colors.white),
+                                  ),
                           ),
                         ),
                       ),
@@ -383,7 +443,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 color: cs.surface.withOpacity(0.8),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isFocused ? AppColors.accentAlt.withOpacity(0.5) : cs.outline.withOpacity(0.12),
+                  color: isFocused
+                      ? AppColors.accentAlt.withOpacity(0.5)
+                      : cs.outline.withOpacity(0.12),
                 ),
                 boxShadow: isFocused
                     ? [
@@ -429,6 +491,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                               fontSize: 34,
                               fontWeight: FontWeight.w900),
                           decoration: InputDecoration(
+                            errorText: _budgetError,
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -454,7 +517,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             controller: ctrl,
             child: Text('You can set per-category budgets later in Settings.',
                 style: TextStyle(
-                    color: cs.onSurface.withOpacity(0.38), fontSize: 12, fontWeight: FontWeight.w500)),
+                    color: cs.onSurface.withOpacity(0.38),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500)),
           ),
         ],
       ),
@@ -521,8 +586,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             pageIndex: 2,
             itemIndex: 3,
             controller: ctrl,
-            child: _notifRow(Icons.bolt_rounded, AppColors.accentAlt, 'Instant Detection',
-                'Captured the moment payment happens', cs),
+            child: _notifRow(Icons.bolt_rounded, AppColors.accentAlt,
+                'Instant Detection', 'Captured the moment payment happens', cs),
           ),
           const SizedBox(height: 16),
           StaggeredEntrance(
@@ -550,8 +615,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               decoration: BoxDecoration(
                 color: AppColors.success.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: AppColors.success.withOpacity(0.2)),
+                border: Border.all(color: AppColors.success.withOpacity(0.2)),
               ),
               child: Row(
                 children: [
@@ -619,7 +683,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               const SizedBox(height: 2),
               Text(subtitle,
                   style: TextStyle(
-                      color: cs.onSurface.withOpacity(0.45), fontSize: 12, fontWeight: FontWeight.w600)),
+                      color: cs.onSurface.withOpacity(0.45),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -656,7 +722,8 @@ class StaggeredEntrance extends StatelessWidget {
       ),
     );
 
-    final slide = Tween<Offset>(begin: const Offset(0.0, 0.12), end: Offset.zero).animate(
+    final slide =
+        Tween<Offset>(begin: const Offset(0.0, 0.12), end: Offset.zero).animate(
       CurvedAnimation(
         parent: controller,
         curve: Interval(start, end, curve: Curves.easeOutCubic),

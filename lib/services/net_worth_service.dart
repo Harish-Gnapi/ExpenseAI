@@ -1,4 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'secure_legacy_preferences.dart';
 
 class NetWorthHistory {
   final DateTime date;
@@ -11,16 +11,14 @@ class NetWorthService {
   static double _startingBalance = 20000.0; // Default to 20,000 as requested by the user
 
   static Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
-    _startingBalance = prefs.getDouble('net_worth_starting_balance') ?? 20000.0;
+    _startingBalance = double.tryParse(await SecureLegacyPreferences.read('net_worth_starting_balance') ?? '') ?? 20000.0;
   }
 
   static double getStartingBalance() => _startingBalance;
 
   static Future<void> setStartingBalance(double value) async {
     _startingBalance = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('net_worth_starting_balance', value);
+    await SecureLegacyPreferences.write('net_worth_starting_balance', value.toString());
   }
 
   static List<NetWorthHistory> getMockHistory() {

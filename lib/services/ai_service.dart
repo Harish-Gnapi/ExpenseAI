@@ -1,27 +1,39 @@
 import 'dart:convert';
-import 'package:google_generative_ai/google_generative_ai.dart';
 import '../models/expense.dart';
-import '../utils/constants.dart';
 import 'supabase_service.dart';
-import 'dart:typed_data';
 
 /// Wrapper for all Gemini AI calls. Caches results in Supabase (ai_insights table).
 /// Uses gemini-2.5-flash to stay on free tier (15 RPM).
 class AIService {
-  static GenerativeModel? _model;
-
-  static GenerativeModel get _gemini {
-    _model ??= GenerativeModel(
-      model: 'gemini-2.5-flash',
-      apiKey: geminiApiKey,
-    );
-    return _model!;
-  }
-
-  // ── Public flag ──────────────────────────────────────────────────────────
-
   static bool get isConfigured =>
-      geminiApiKey != 'YOUR_GEMINI_API_KEY' && geminiApiKey.isNotEmpty;
+      SupabaseService.client.auth.currentUser != null;
+
+  static Future<String> _generate(
+    String prompt, {
+    List<int>? image,
+    String? mimeType,
+  }) async {
+    final user = SupabaseService.client.auth.currentUser?.id;
+    if (user == null) throw StateError('Sign in required');
+    final response = await SupabaseService.client.functions
+        .invoke(
+          'ai-gateway',
+          body: {
+            'prompt': prompt,
+            if (image != null) 'image': base64Encode(image),
+            if (mimeType != null) 'mime_type': mimeType,
+          },
+        )
+        .timeout(const Duration(seconds: 30));
+    if (SupabaseService.client.auth.currentUser?.id != user)
+      throw StateError('Account changed');
+    if (response.status != 200 ||
+        response.data is! Map ||
+        response.data['text'] is! String) {
+      throw StateError('AI unavailable');
+    }
+    return response.data['text'] as String;
+  }
 
   // ── Transaction context builder ─────────────────────────────────────────
 
@@ -29,8 +41,9 @@ class AIService {
   static String buildContext(List<Expense> expenses) {
     final now = DateTime.now();
     final thirtyDaysAgo = now.subtract(const Duration(days: 30));
-    final recent =
-        expenses.where((e) => e.date.isAfter(thirtyDaysAgo)).toList();
+    final recent = expenses
+        .where((e) => e.date.isAfter(thirtyDaysAgo))
+        .toList();
 
     final categoryTotals = <String, double>{};
     final categoryCount = <String, int>{};
@@ -51,8 +64,9 @@ class AIService {
         y -= 1;
       }
       final monthlyByCategory = <String, double>{};
-      for (final e
-          in expenses.where((e) => e.date.month == m && e.date.year == y)) {
+      for (final e in expenses.where(
+        (e) => e.date.month == m && e.date.year == y,
+      )) {
         monthlyByCategory[e.category.label] =
             (monthlyByCategory[e.category.label] ?? 0) + e.amount;
       }
@@ -66,10 +80,12 @@ class AIService {
     buf.writeln('Currency: Indian Rupees (₹)');
     buf.writeln('Period: Last 30 days  |  Total: ₹${total.toStringAsFixed(0)}');
     buf.writeln('Spending by category:');
-    for (final e in categoryTotals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value))) {
+    for (final e
+        in categoryTotals.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value))) {
       buf.writeln(
-          '  ${e.key}: ₹${e.value.toStringAsFixed(0)} (${categoryCount[e.key]} tx)');
+        '  ${e.key}: ₹${e.value.toStringAsFixed(0)} (${categoryCount[e.key]} tx)',
+      );
     }
     if (historicalByCategory.isNotEmpty) {
       buf.writeln('3-month category averages:');
@@ -77,11 +93,6 @@ class AIService {
         final avg = e.value.fold(0.0, (s, v) => s + v) / e.value.length;
         buf.writeln('  ${e.key}: ₹${avg.toStringAsFixed(0)}/mo avg');
       }
-    }
-    buf.writeln('Recent 10 transactions:');
-    for (final e in recent.take(10)) {
-      buf.writeln(
-          '  ${e.category.label}: ₹${e.amount.toStringAsFixed(0)} – ${e.title}');
     }
     return buf.toString();
   }
@@ -112,7 +123,9 @@ class AIService {
   }
 
   static Future<void> _saveCache(
-      String userId, Map<String, dynamic> data) async {
+    String userId,
+    Map<String, dynamic> data,
+  ) async {
     try {
       // Delete old entry first, then insert fresh
       await SupabaseService.client
@@ -134,7 +147,8 @@ class AIService {
   /// Returns a map with keys: 'insights' (List<String>),
   /// 'savings_advice' (String?), 'budget_suggestions' (Map<String,double>).
   static Future<Map<String, dynamic>> loadAllInsights(
-      List<Expense> expenses) async {
+    List<Expense> expenses,
+  ) async {
     if (!isConfigured) return _empty();
 
     final userId = SupabaseService.client.auth.currentUser?.id;
@@ -145,7 +159,8 @@ class AIService {
 
     try {
       final ctx = buildContext(expenses);
-      final prompt = '''You are a personal finance assistant for an Indian user.
+      final prompt =
+          '''You are a personal finance assistant for an Indian user.
 
 $ctx
 
@@ -174,8 +189,7 @@ Rules:
 - savings_advice: single best opportunity using real numbers from the data
 - budget_suggestions: based on 3-month averages, rounded to nearest 500, with 10% safety buffer''';
 
-      final response = await _gemini.generateContent([Content.text(prompt)]);
-      final text = response.text ?? '';
+      final text = await _generate(prompt);
       final jsonStr = _extractJson(text);
       if (jsonStr.isEmpty) return _empty();
 
@@ -194,7 +208,7 @@ Rules:
     required List<Expense> expenses,
   }) async* {
     if (!isConfigured) {
-      yield 'Please configure your Gemini API key in constants.dart to use AI chat.';
+      yield 'Sign in to use optional AI assistance.';
       return;
     }
     try {
@@ -205,13 +219,9 @@ Rules:
           'User question: $message\n\n'
           'Answer in under 120 words. Use ₹ for amounts. Be specific.';
 
-      final stream = _gemini.generateContentStream([Content.text(prompt)]);
-      await for (final chunk in stream) {
-        final text = chunk.text;
-        if (text != null && text.isNotEmpty) yield text;
-      }
+      yield await _generate(prompt);
     } catch (e) {
-      yield 'Error: ${e.toString().length > 80 ? e.toString().substring(0, 80) : e.toString()}';
+      yield 'AI is unavailable right now. Please try again later.';
     }
   }
 
@@ -219,7 +229,9 @@ Rules:
 
   /// Returns extracted fields: amount, merchant, date, category.
   static Future<Map<String, dynamic>?> scanReceipt(
-      List<int> imageBytes, String mimeType) async {
+    List<int> imageBytes,
+    String mimeType,
+  ) async {
     if (!isConfigured) return null;
     try {
       const prompt =
@@ -233,14 +245,11 @@ Rules:
           '}\n'
           'Use null for any field you cannot determine.';
 
-      final response = await _gemini.generateContent([
-        Content.multi([
-          DataPart(mimeType, Uint8List.fromList(imageBytes)),
-          TextPart(prompt),
-        ]),
-      ]);
-
-      final text = response.text ?? '';
+      final text = await _generate(
+        prompt,
+        image: imageBytes,
+        mimeType: mimeType,
+      );
       final jsonStr = _extractJson(text);
       if (jsonStr.isEmpty) return null;
       return jsonDecode(jsonStr) as Map<String, dynamic>;
@@ -255,10 +264,7 @@ Rules:
   static Future<String?> generateText(String prompt) async {
     if (!isConfigured) return null;
     try {
-      final response = await _gemini.generateContent(
-        [Content.text(prompt)],
-      );
-      return response.text?.trim();
+      return (await _generate(prompt)).trim();
     } catch (_) {
       return null;
     }
@@ -309,14 +315,16 @@ Rules:
         if (cached != null) {
           final createdAt = DateTime.parse(cached['created_at'] as String);
           if (DateTime.now().difference(createdAt).inHours < 24) {
-            return jsonDecode(cached['insight_text'] as String) as Map<String, dynamic>;
+            return jsonDecode(cached['insight_text'] as String)
+                as Map<String, dynamic>;
           }
         }
       } catch (_) {}
     }
 
     try {
-      final prompt = '''You are a personal finance coach for Indian users. Respond ONLY in valid JSON. No markdown fences. No explanation outside the JSON.
+      final prompt =
+          '''You are a personal finance coach for Indian users. Respond ONLY in valid JSON. No markdown fences. No explanation outside the JSON.
       
 Generate a savings plan:
 {
@@ -347,13 +355,12 @@ Rules:
 - months_to_goal: calculate integer months between today and deadline.
 - monthly_savings_target: calculate target saving per month needed to hit target_amount within months_to_goal. Make it realistic.''';
 
-      final response = await _gemini.generateContent([Content.text(prompt)]);
-      final text = response.text ?? '';
+      final text = await _generate(prompt);
       final jsonStr = _extractJson(text);
       if (jsonStr.isEmpty) return null;
 
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
-      
+
       // Save cache in ai_insights
       try {
         await SupabaseService.client
@@ -404,7 +411,8 @@ Rules:
         if (cached != null) {
           final createdAt = DateTime.parse(cached['created_at'] as String);
           if (DateTime.now().difference(createdAt).inDays < 7) {
-            return jsonDecode(cached['insight_text'] as String) as Map<String, dynamic>;
+            return jsonDecode(cached['insight_text'] as String)
+                as Map<String, dynamic>;
           }
         }
       } catch (_) {}
@@ -412,7 +420,8 @@ Rules:
 
     try {
       final spendingJson = jsonEncode(thisWeekSpending);
-      final prompt = '''You are a personal finance coach for Indian users. Respond ONLY in valid JSON. No markdown fences. No explanation outside the JSON.
+      final prompt =
+          '''You are a personal finance coach for Indian users. Respond ONLY in valid JSON. No markdown fences. No explanation outside the JSON.
 
 Generate weekly savings nudges based on this week's spending:
 {
@@ -445,8 +454,7 @@ Expected JSON response schema:
   "streak_message": "<streak-count-aware motivational message>"
 }''';
 
-      final response = await _gemini.generateContent([Content.text(prompt)]);
-      final text = response.text ?? '';
+      final text = await _generate(prompt);
       final jsonStr = _extractJson(text);
       if (jsonStr.isEmpty) return null;
 
@@ -483,8 +491,8 @@ Expected JSON response schema:
   }
 
   static Map<String, dynamic> _empty() => {
-        'insights': <String>[],
-        'budget_suggestions': <String, dynamic>{},
-        'savings_advice': null,
-      };
+    'insights': <String>[],
+    'budget_suggestions': <String, dynamic>{},
+    'savings_advice': null,
+  };
 }

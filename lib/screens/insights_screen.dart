@@ -13,8 +13,6 @@ import '../services/subscription_service.dart';
 import '../models/category.dart';
 import '../utils/constants.dart';
 import '../utils/formatters.dart';
-import '../utils/transitions.dart';
-import '../widgets/shimmer_loading.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
@@ -28,10 +26,13 @@ class _InsightsScreenState extends State<InsightsScreen>
   int _touchedPieIndex = -1;
 
   // Animation Choreography
-  late AnimationController _headerCtrl;     // 700ms - hero fade+slide
-  late AnimationController _masterCtrl;     // 1400ms - everything below (bars, pie, cards)
-  late AnimationController _scoreRingCtrl;  // 1600ms easeOutQuart - health ring sweep
-  late AnimationController _personalityCtrl; // 800ms elasticOut - personality card bounce
+  late AnimationController _headerCtrl; // 700ms - hero fade+slide
+  late AnimationController
+      _masterCtrl; // 1400ms - everything below (bars, pie, cards)
+  late AnimationController
+      _scoreRingCtrl; // 1600ms easeOutQuart - health ring sweep
+  late AnimationController
+      _personalityCtrl; // 800ms elasticOut - personality card bounce
 
   late Animation<double> _headerFade;
   late Animation<Offset> _headerSlide;
@@ -50,7 +51,8 @@ class _InsightsScreenState extends State<InsightsScreen>
     _headerFade = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _headerCtrl, curve: Curves.easeOut),
     );
-    _headerSlide = Tween<Offset>(begin: const Offset(0.0, 0.08), end: Offset.zero).animate(
+    _headerSlide =
+        Tween<Offset>(begin: const Offset(0.0, 0.08), end: Offset.zero).animate(
       CurvedAnimation(parent: _headerCtrl, curve: Curves.easeOutCubic),
     );
 
@@ -58,7 +60,8 @@ class _InsightsScreenState extends State<InsightsScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
-    _masterAnim = CurvedAnimation(parent: _masterCtrl, curve: Curves.easeOutCubic);
+    _masterAnim =
+        CurvedAnimation(parent: _masterCtrl, curve: Curves.easeOutCubic);
 
     _scoreRingCtrl = AnimationController(
       vsync: this,
@@ -125,9 +128,10 @@ class _InsightsScreenState extends State<InsightsScreen>
           }
           if (overBudgetCategoryCount > 3) overBudgetCategoryCount = 3;
 
-          final totalBudget = budgetProvider.budgets.fold(0.0, (s, b) => s + b.amount);
+          final totalBudget = budgetProvider.totalMonthlyBudget;
           final projectedSpending = dailyAvg * 30;
-          final isSpendingPaceHigh = totalBudget > 0 && projectedSpending > totalBudget * 1.2;
+          final isSpendingPaceHigh =
+              totalBudget > 0 && projectedSpending > totalBudget * 1.2;
 
           bool spendingIsDown = false;
           if (trend.length >= 2) {
@@ -139,11 +143,13 @@ class _InsightsScreenState extends State<InsightsScreen>
           }
 
           return CustomScrollView(
-            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics()),
             slivers: [
               // Hero Header (Violet → Cyan full bleed)
               SliverToBoxAdapter(
-                child: _buildHeroHeader(monthlyTotal, dailyAvg, expenses.length, cs),
+                child: _buildHeroHeader(
+                    monthlyTotal, dailyAvg, expenses.length, cs),
               ),
 
               if (expenseProvider.isLoading)
@@ -182,7 +188,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                     child: _buildPieChart(breakdown, monthlyTotal, cs),
                   ),
                   SliverToBoxAdapter(
-                    child: _buildCategoryBars(breakdown, monthlyTotal, budgetProvider, cs),
+                    child: _buildCategoryBars(
+                        breakdown, monthlyTotal, budgetProvider, cs),
                   ),
                 ],
 
@@ -221,13 +228,17 @@ class _InsightsScreenState extends State<InsightsScreen>
                     delegate: SliverChildBuilderDelegate(
                       (ctx, i) {
                         final start = (0.5 + i * 0.1).clamp(0.0, 1.0);
-                        final slide = Tween<Offset>(begin: const Offset(0.0, 0.2), end: Offset.zero).animate(
+                        final slide = Tween<Offset>(
+                                begin: const Offset(0.0, 0.2), end: Offset.zero)
+                            .animate(
                           CurvedAnimation(
                             parent: _masterCtrl,
-                            curve: Interval(start, 1.0, curve: Curves.easeOutCubic),
+                            curve: Interval(start, 1.0,
+                                curve: Curves.easeOutCubic),
                           ),
                         );
-                        final fade = Tween<double>(begin: 0.0, end: 1.0).animate(
+                        final fade =
+                            Tween<double>(begin: 0.0, end: 1.0).animate(
                           CurvedAnimation(
                             parent: _masterCtrl,
                             curve: Interval(start, 1.0, curve: Curves.ease),
@@ -257,7 +268,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                   ),
 
                 SliverToBoxAdapter(
-                  child: SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
+                  child: SizedBox(
+                      height: MediaQuery.of(context).padding.bottom + 80),
                 ),
               ],
             ],
@@ -269,7 +281,8 @@ class _InsightsScreenState extends State<InsightsScreen>
 
   // ── Hero Header ──────────────────────────────────────────────────────────
 
-  Widget _buildHeroHeader(double monthlyTotal, double dailyAvg, int txCount, ColorScheme cs) {
+  Widget _buildHeroHeader(
+      double monthlyTotal, double dailyAvg, int txCount, ColorScheme cs) {
     return FadeTransition(
       opacity: _headerFade,
       child: SlideTransition(
@@ -338,16 +351,19 @@ class _InsightsScreenState extends State<InsightsScreen>
                       runSpacing: 8,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(
                             color: Colors.white.withOpacity(0.18),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white.withOpacity(0.25)),
+                            border: Border.all(
+                                color: Colors.white.withOpacity(0.25)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.trending_up_rounded, color: Colors.white, size: 14),
+                              const Icon(Icons.trending_up_rounded,
+                                  color: Colors.white, size: 14),
                               const SizedBox(width: 6),
                               Text(
                                 'Avg: ${CurrencyFormatter.format(dailyAvg)}/day',
@@ -361,16 +377,19 @@ class _InsightsScreenState extends State<InsightsScreen>
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(
                             color: Colors.white.withOpacity(0.18),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white.withOpacity(0.25)),
+                            border: Border.all(
+                                color: Colors.white.withOpacity(0.25)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 14),
+                              const Icon(Icons.receipt_long_rounded,
+                                  color: Colors.white, size: 14),
                               const SizedBox(width: 6),
                               Text(
                                 '$txCount Transactions',
@@ -542,12 +561,21 @@ class _InsightsScreenState extends State<InsightsScreen>
       );
     }
 
-    final maxVal =
-        trend.map((t) => t.total).reduce((a, b) => a > b ? a : b);
+    final maxVal = trend.map((t) => t.total).reduce((a, b) => a > b ? a : b);
 
     const months = [
-      'Jan','Feb','Mar','Apr','May','Jun',
-      'Jul','Aug','Sep','Oct','Nov','Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
 
     // Compute rolling average line spots
@@ -615,7 +643,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                           barTouchData: BarTouchData(
                             enabled: true,
                             touchTooltipData: BarTouchTooltipData(
-                              getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                              getTooltipItem:
+                                  (group, groupIndex, rod, rodIndex) {
                                 final t = trend[groupIndex];
                                 return BarTooltipItem(
                                   CurrencyFormatter.format(t.total),
@@ -668,8 +697,9 @@ class _InsightsScreenState extends State<InsightsScreen>
                           barGroups: trend.asMap().entries.map((entry) {
                             final i = entry.key;
                             final t = entry.value;
-                            final isCurrentMonth = t.month == DateTime.now().month &&
-                                t.year == DateTime.now().year;
+                            final isCurrentMonth =
+                                t.month == DateTime.now().month &&
+                                    t.year == DateTime.now().year;
                             return BarChartGroupData(
                               x: i,
                               barRods: [
@@ -684,8 +714,10 @@ class _InsightsScreenState extends State<InsightsScreen>
                                             AppColors.primaryEnd
                                           ]
                                         : [
-                                            AppColors.primaryStart.withOpacity(0.35),
-                                            AppColors.primaryEnd.withOpacity(0.35),
+                                            AppColors.primaryStart
+                                                .withOpacity(0.35),
+                                            AppColors.primaryEnd
+                                                .withOpacity(0.35),
                                           ],
                                     begin: Alignment.bottomCenter,
                                     end: Alignment.topCenter,
@@ -704,16 +736,23 @@ class _InsightsScreenState extends State<InsightsScreen>
                               minX: -0.2,
                               maxX: trend.length - 0.8,
                               titlesData: const FlTitlesData(
-                                leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                leftTitles: AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false)),
+                                rightTitles: AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false)),
+                                topTitles: AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false)),
+                                bottomTitles: AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false)),
                               ),
                               gridData: const FlGridData(show: false),
                               borderData: FlBorderData(show: false),
                               lineBarsData: [
                                 LineChartBarData(
-                                  spots: lineSpots.map((spot) => FlSpot(spot.x, spot.y * _masterAnim.value)).toList(),
+                                  spots: lineSpots
+                                      .map((spot) => FlSpot(
+                                          spot.x, spot.y * _masterAnim.value))
+                                      .toList(),
                                   isCurved: true,
                                   color: AppColors.primaryEnd.withOpacity(0.85),
                                   barWidth: 2,
@@ -744,7 +783,8 @@ class _InsightsScreenState extends State<InsightsScreen>
     final change = ((cur - prev) / prev) * 100;
     final isIncrease = change > 0;
     final color = isIncrease ? AppColors.error : AppColors.success;
-    final icon = isIncrease ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded;
+    final icon =
+        isIncrease ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded;
     final sign = isIncrease ? '+' : '';
 
     return Container(
@@ -774,7 +814,8 @@ class _InsightsScreenState extends State<InsightsScreen>
 
   // ── Category Pie & Glassmorphic Breakdown Cards ───────────────────────────
 
-  Widget _buildPieChart(Map<ExpenseCategory, double> breakdown, double total, ColorScheme cs) {
+  Widget _buildPieChart(
+      Map<ExpenseCategory, double> breakdown, double total, ColorScheme cs) {
     final sorted = breakdown.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
@@ -799,7 +840,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                     alignment: Alignment.center,
                     children: [
                       RotationTransition(
-                        turns: Tween<double>(begin: -0.25, end: 0.0).animate(_masterAnim),
+                        turns: Tween<double>(begin: -0.25, end: 0.0)
+                            .animate(_masterAnim),
                         child: SizedBox(
                           height: 230,
                           child: PieChart(
@@ -807,10 +849,9 @@ class _InsightsScreenState extends State<InsightsScreen>
                               pieTouchData: PieTouchData(
                                 touchCallback: (_, response) {
                                   setState(() {
-                                    _touchedPieIndex =
-                                        response?.touchedSection
+                                    _touchedPieIndex = response?.touchedSection
                                             ?.touchedSectionIndex ??
-                                            -1;
+                                        -1;
                                   });
                                 },
                               ),
@@ -824,7 +865,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                                 final isTouched = _touchedPieIndex == i;
                                 return PieChartSectionData(
                                   value: e.value,
-                                  color: e.key.color.withOpacity(isTouched ? 1 : 0.75),
+                                  color: e.key.color
+                                      .withOpacity(isTouched ? 1 : 0.75),
                                   radius: isTouched ? 52 : 44,
                                   showTitle: false,
                                   badgeWidget: isTouched
@@ -833,7 +875,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                                               horizontal: 8, vertical: 4),
                                           decoration: BoxDecoration(
                                             color: e.key.color,
-                                            borderRadius: BorderRadius.circular(8),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
                                           ),
                                           child: Text(
                                             '${(pct * 100).toStringAsFixed(0)}%',
@@ -868,7 +911,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: ShaderMask(
-                                shaderCallback: (b) => AppColors.primaryGradient.createShader(b),
+                                shaderCallback: (b) =>
+                                    AppColors.primaryGradient.createShader(b),
                                 child: Text(
                                   CurrencyFormatter.format(total),
                                   style: const TextStyle(
@@ -940,7 +984,9 @@ class _InsightsScreenState extends State<InsightsScreen>
           // Sequentially stagger category bars using interval
           final start = (0.2 + idx * 0.08).clamp(0.0, 1.0);
           final end = (start + 0.45).clamp(0.0, 1.0);
-          final slide = Tween<Offset>(begin: const Offset(0.2, 0.0), end: Offset.zero).animate(
+          final slide =
+              Tween<Offset>(begin: const Offset(0.2, 0.0), end: Offset.zero)
+                  .animate(
             CurvedAnimation(
               parent: _masterCtrl,
               curve: Interval(start, end, curve: Curves.easeOutCubic),
@@ -986,7 +1032,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
@@ -1004,7 +1051,9 @@ class _InsightsScreenState extends State<InsightsScreen>
                                     Text(
                                       CurrencyFormatter.format(item.value),
                                       style: GoogleFonts.outfit(
-                                        color: isOver ? AppColors.accent : cs.onSurface,
+                                        color: isOver
+                                            ? AppColors.accent
+                                            : cs.onSurface,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -1026,11 +1075,14 @@ class _InsightsScreenState extends State<InsightsScreen>
                                           child: Container(
                                             height: 6,
                                             decoration: BoxDecoration(
-                                              color: isOver ? AppColors.accent : item.key.color,
+                                              color: isOver
+                                                  ? AppColors.accent
+                                                  : item.key.color,
                                               boxShadow: isOver
                                                   ? [
                                                       BoxShadow(
-                                                        color: AppColors.accent.withOpacity(0.4),
+                                                        color: AppColors.accent
+                                                            .withOpacity(0.4),
                                                         blurRadius: 4,
                                                         spreadRadius: 1,
                                                       ),
@@ -1044,7 +1096,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                                   ),
                                   const SizedBox(height: 6),
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Expanded(
                                         child: Text(
@@ -1052,7 +1105,10 @@ class _InsightsScreenState extends State<InsightsScreen>
                                               ? '${CurrencyFormatter.format(item.value - budget)} over'
                                               : '${CurrencyFormatter.format(budget - item.value)} left',
                                           style: GoogleFonts.outfit(
-                                            color: isOver ? AppColors.accent : cs.onSurface.withOpacity(0.45),
+                                            color: isOver
+                                                ? AppColors.accent
+                                                : cs.onSurface
+                                                    .withOpacity(0.45),
                                             fontSize: 10,
                                             fontWeight: FontWeight.bold,
                                           ),
@@ -1090,7 +1146,8 @@ class _InsightsScreenState extends State<InsightsScreen>
 
   // ── Recurring Payments & Subscriptions ────────────────────────────────────
 
-  Widget _buildSubscriptions(List<DetectedSubscription> subscriptions, ColorScheme cs) {
+  Widget _buildSubscriptions(
+      List<DetectedSubscription> subscriptions, ColorScheme cs) {
     final monthlySubscriptionTotal =
         subscriptions.fold(0.0, (s, sub) => s + sub.amount);
 
@@ -1105,12 +1162,15 @@ class _InsightsScreenState extends State<InsightsScreen>
               filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
                   color: cs.surface.withOpacity(0.7),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.primaryStart.withOpacity(0.35), width: 1.5),
+                  border: Border.all(
+                      color: AppColors.primaryStart.withOpacity(0.35),
+                      width: 1.5),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1133,7 +1193,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: ShaderMask(
-                          shaderCallback: (b) => AppColors.primaryGradient.createShader(b),
+                          shaderCallback: (b) =>
+                              AppColors.primaryGradient.createShader(b),
                           child: Text(
                             CurrencyFormatter.format(monthlySubscriptionTotal),
                             style: GoogleFonts.outfit(
@@ -1159,7 +1220,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                 child: Container(
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     color: cs.surface.withOpacity(0.7),
                     borderRadius: BorderRadius.circular(16),
@@ -1277,14 +1339,16 @@ class _InsightsScreenState extends State<InsightsScreen>
       dailyTotals[date] = (dailyTotals[date] ?? 0.0) + e.amount;
     }
 
-    final maxVal = dailyTotals.values.isEmpty ? 1.0 : dailyTotals.values.reduce(math.max);
+    final maxVal =
+        dailyTotals.values.isEmpty ? 1.0 : dailyTotals.values.reduce(math.max);
     final maxDaily = maxVal <= 0 ? 1.0 : maxVal;
 
     final firstDayOfMonth = DateTime(now.year, now.month, 1);
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     // DateTime.weekday: 1 = Monday, 7 = Sunday
     // Indian/Europe/US custom offset so Sunday is 0, Monday is 1... Saturday is 6
-    final firstWeekdayOffset = firstDayOfMonth.weekday == 7 ? 0 : firstDayOfMonth.weekday;
+    final firstWeekdayOffset =
+        firstDayOfMonth.weekday == 7 ? 0 : firstDayOfMonth.weekday;
 
     final totalCells = firstWeekdayOffset + daysInMonth;
     final weekdayLabels = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -1341,30 +1405,34 @@ class _InsightsScreenState extends State<InsightsScreen>
                     final day = index - firstWeekdayOffset + 1;
                     final date = DateTime(now.year, now.month, day);
                     final spent = dailyTotals[date] ?? 0.0;
-                    final intensity = spent == 0 ? 0.0 : (spent / maxDaily).clamp(0.1, 1.0);
+                    final intensity =
+                        spent == 0 ? 0.0 : (spent / maxDaily).clamp(0.1, 1.0);
                     final isHighSpend = intensity > 0.7;
 
                     final isToday = day == now.day;
 
                     return Container(
                       decoration: BoxDecoration(
-                        color: spent == 0 
-                          ? Colors.transparent 
-                          : AppColors.primaryStart.withOpacity(intensity),
+                        color: spent == 0
+                            ? Colors.transparent
+                            : AppColors.primaryStart.withOpacity(intensity),
                         shape: BoxShape.circle,
                         boxShadow: isHighSpend
-                          ? [
-                              BoxShadow(
-                                color: AppColors.primaryStart.withOpacity(0.55),
-                                blurRadius: 6,
-                                spreadRadius: 1,
-                              ),
-                            ]
-                          : null,
+                            ? [
+                                BoxShadow(
+                                  color:
+                                      AppColors.primaryStart.withOpacity(0.55),
+                                  blurRadius: 6,
+                                  spreadRadius: 1,
+                                ),
+                              ]
+                            : null,
                         border: Border.all(
-                          color: isToday 
-                            ? AppColors.primaryEnd 
-                            : (spent == 0 ? cs.outline.withOpacity(0.1) : Colors.transparent),
+                          color: isToday
+                              ? AppColors.primaryEnd
+                              : (spent == 0
+                                  ? cs.outline.withOpacity(0.1)
+                                  : Colors.transparent),
                           width: isToday ? 2.0 : 0.5,
                         ),
                       ),
@@ -1373,10 +1441,14 @@ class _InsightsScreenState extends State<InsightsScreen>
                           '$day',
                           style: GoogleFonts.outfit(
                             fontSize: 11,
-                            color: spent == 0 
-                              ? cs.onSurface.withOpacity(0.5) 
-                              : (intensity > 0.6 ? Colors.white : cs.onSurface),
-                            fontWeight: (spent > 0 || isToday) ? FontWeight.bold : FontWeight.normal,
+                            color: spent == 0
+                                ? cs.onSurface.withOpacity(0.5)
+                                : (intensity > 0.6
+                                    ? Colors.white
+                                    : cs.onSurface),
+                            fontWeight: (spent > 0 || isToday)
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                       ),
@@ -1390,9 +1462,13 @@ class _InsightsScreenState extends State<InsightsScreen>
                   spacing: 16,
                   runSpacing: 8,
                   children: [
-                    _buildLegendItem('Low', AppColors.primaryStart.withOpacity(0.2), cs),
-                    _buildLegendItem('Medium', AppColors.primaryStart.withOpacity(0.55), cs),
-                    _buildLegendItem('High (Glowing)', AppColors.primaryStart, cs, isHigh: true),
+                    _buildLegendItem(
+                        'Low', AppColors.primaryStart.withOpacity(0.2), cs),
+                    _buildLegendItem(
+                        'Medium', AppColors.primaryStart.withOpacity(0.55), cs),
+                    _buildLegendItem(
+                        'High (Glowing)', AppColors.primaryStart, cs,
+                        isHigh: true),
                   ],
                 ),
               ],
@@ -1403,7 +1479,8 @@ class _InsightsScreenState extends State<InsightsScreen>
     );
   }
 
-  Widget _buildLegendItem(String label, Color color, ColorScheme cs, {bool isHigh = false}) {
+  Widget _buildLegendItem(String label, Color color, ColorScheme cs,
+      {bool isHigh = false}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1452,7 +1529,8 @@ class _InsightsScreenState extends State<InsightsScreen>
 
     if (food > total * 0.4) {
       trait = 'The Foodie';
-      desc = 'A significant portion of your budget goes to dining out. Time to cook?';
+      desc =
+          'A significant portion of your budget goes to dining out. Time to cook?';
       icon = '🍕';
       color = AppColors.food;
     } else if (shopping > total * 0.3) {
@@ -1462,7 +1540,8 @@ class _InsightsScreenState extends State<InsightsScreen>
       color = AppColors.shopping;
     } else if (total < 10000 && provider.expenses.isNotEmpty) {
       trait = 'The Frugalist';
-      desc = 'Impressive savings! You really know how to keep your wallet heavy.';
+      desc =
+          'Impressive savings! You really know how to keep your wallet heavy.';
       icon = '💰';
       color = AppColors.success;
     }
@@ -1573,7 +1652,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                   children: [
                     Row(
                       children: [
-                        Text(insight.icon, style: const TextStyle(fontSize: 18)),
+                        Text(insight.icon,
+                            style: const TextStyle(fontSize: 18)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1586,7 +1666,8 @@ class _InsightsScreenState extends State<InsightsScreen>
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: color.withOpacity(0.12),
                             borderRadius: BorderRadius.circular(6),
@@ -1695,7 +1776,8 @@ class _InsightsScreenState extends State<InsightsScreen>
 class PulsingBorderContainer extends StatefulWidget {
   final Widget child;
   final Color color;
-  const PulsingBorderContainer({super.key, required this.child, required this.color});
+  const PulsingBorderContainer(
+      {super.key, required this.child, required this.color});
 
   @override
   State<PulsingBorderContainer> createState() => _PulsingBorderContainerState();
@@ -1729,7 +1811,8 @@ class _PulsingBorderContainerState extends State<PulsingBorderContainer>
         return Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: widget.color.withOpacity(opacity), width: 1.5),
+            border: Border.all(
+                color: widget.color.withOpacity(opacity), width: 1.5),
           ),
           child: widget.child,
         );
@@ -1745,7 +1828,8 @@ class ScoreArcPainter extends CustomPainter {
   final double score;
   final ColorScheme cs;
 
-  ScoreArcPainter({required this.progress, required this.score, required this.cs});
+  ScoreArcPainter(
+      {required this.progress, required this.score, required this.cs});
 
   @override
   void paint(Canvas canvas, Size size) {

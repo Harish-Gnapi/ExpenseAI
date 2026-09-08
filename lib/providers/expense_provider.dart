@@ -1,11 +1,16 @@
 // ── filename: lib/providers/expense_provider.dart ──
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/expense.dart';
 import '../models/category.dart';
 import '../services/expense_service.dart';
+import '../services/expense_local_store.dart';
+import '../data/expense_repository.dart';
+import '../services/diagnostics_service.dart';
 import '../services/notification_bridge_service.dart';
 import '../services/notification_parser_service.dart';
 import '../services/supabase_service.dart';
@@ -21,8 +26,45 @@ class MonthlySpend {
 }
 
 /// Shared state for expenses — all screens listen to this
-class ExpenseProvider extends ChangeNotifier {
+class ExpenseProvider extends ChangeNotifier with WidgetsBindingObserver {
+  Timer? _retryTimer;
+  int _attentionCount = 0;
+  int get attentionCount => _attentionCount;
+  Future<List<({String label, String status, DateTime queuedAt})>>
+  syncHealth() async {
+    final rows = await _readyRepository().syncHealth();
+    return rows.map((row) {
+      final operation = ExpenseSyncOperation.fromJson(
+        Map<String, dynamic>.from(jsonDecode(row.payload) as Map),
+      );
+      return (
+        label: operation.expense?.title ?? 'Deleted expense',
+        status: row.status,
+        queuedAt: operation.queuedAt,
+      );
+    }).toList();
+  }
+
+  Future<void> retrySync() async {
+    await _repository?.retryPending();
+    await syncPendingChanges();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(syncPendingChanges());
+  }
+
   final ExpenseService _service = ExpenseService();
+  ExpenseRepository? _repository;
+  Future<void> _opening = Future.value();
+  int _epoch = 0;
+  bool _disposed = false;
+  bool _storageReady = false;
+  String? _storageError;
+  StreamSubscription<AuthState>? _authSubscription;
+  bool get storageReady => _storageReady;
+  String? get storageError => _storageError;
   final Uuid _uuid = const Uuid();
   late final NotificationBridgeService _notificationBridge;
 
@@ -32,8 +74,16 @@ class ExpenseProvider extends ChangeNotifier {
   double _monthlyTotal = 0;
   double _monthlyIncome = 0;
   bool _isLoading = true;
+  bool _isSyncing = false;
+  String? _loadError;
+  String? _syncError;
+  List<ExpenseSyncOperation> _pendingOperations = [];
+  String? _activeUserId;
 
   bool _hasNotificationPermission = false;
+  bool _nativeReady = false;
+  String? _captureError;
+  String? get captureError => _captureError;
   ParsedTransaction? _lastAutoTransaction;
 
   List<Expense> get expenses => _expenses;
@@ -42,6 +92,16 @@ class ExpenseProvider extends ChangeNotifier {
   double get monthlyTotal => _monthlyTotal;
   double get monthlyIncome => _monthlyIncome;
   bool get isLoading => _isLoading;
+  bool get isSyncing => _isSyncing;
+  String? get loadError => _loadError;
+  String? get syncError => _syncError;
+  int get pendingSyncCount => _pendingOperations.length;
+  bool get hasLocalData => _expenses.isNotEmpty;
+  List<Expense> get expensesNeedingReview => _expenses
+      .where(
+        (expense) => expense.reviewStatus == ExpenseReviewStatus.needsReview,
+      )
+      .toList();
   bool get hasNotificationPermission => _hasNotificationPermission;
   ParsedTransaction? get lastAutoTransaction => _lastAutoTransaction;
 
@@ -88,9 +148,16 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   ExpenseProvider() {
+    WidgetsBinding.instance.addObserver(this);
+    _retryTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => unawaited(syncPendingChanges()),
+    );
     _initNotificationListener();
     if (SupabaseService.client.auth.currentUser != null) loadData();
-    SupabaseService.client.auth.onAuthStateChange.listen((event) {
+    _authSubscription = SupabaseService.client.auth.onAuthStateChange.listen((
+      event,
+    ) {
       if (event.event == AuthChangeEvent.signedIn ||
           event.event == AuthChangeEvent.initialSession) {
         loadData();
@@ -101,12 +168,27 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   void reset() {
+    _epoch++;
+    _nativeReady = false;
+    _captureError = null;
+    _storageReady = false;
+    _storageError = null;
+    final previous = _repository;
+    _repository = null;
+    if (previous != null) _opening = _opening.then((_) => previous.close());
+    _notificationBridge.stopListening();
+    unawaited(_notificationBridge.setAccount(null).catchError((Object _) {}));
     _expenses = [];
     _categoryBreakdown = {};
     _customCategoryBreakdown = {};
     _monthlyTotal = 0.0;
     _monthlyIncome = 0.0;
     _isLoading = true;
+    _isSyncing = false;
+    _loadError = null;
+    _syncError = null;
+    _pendingOperations = [];
+    _activeUserId = null;
     _hasNotificationPermission = false;
     _lastAutoTransaction = null;
     notifyListeners();
@@ -118,10 +200,12 @@ class ExpenseProvider extends ChangeNotifier {
     _notificationBridge = NotificationBridgeService(
       onTransaction: _onAutoTransaction,
     );
-    _hasNotificationPermission =
-        await _notificationBridge.isPermissionGranted();
+    _hasNotificationPermission = await _notificationBridge
+        .isPermissionGranted();
+    if (_disposed) return;
     notifyListeners();
-    if (_hasNotificationPermission) _notificationBridge.startListening();
+    if (_hasNotificationPermission && _storageReady && _nativeReady)
+      _notificationBridge.startListening();
   }
 
   /// Returns true if a transaction with same amount+merchant was added
@@ -132,31 +216,45 @@ class ExpenseProvider extends ChangeNotifier {
     int withinMinutes = 5,
   }) {
     final cutoff = DateTime.now().subtract(Duration(minutes: withinMinutes));
-    return _expenses.any((e) =>
-        e.amount == amount &&
-        e.merchant?.toLowerCase() == merchant.toLowerCase() &&
-        e.createdAt.isAfter(cutoff));
+    return _expenses.any(
+      (e) =>
+          e.amount == amount &&
+          e.merchant?.toLowerCase() == merchant.toLowerCase() &&
+          e.createdAt.isAfter(cutoff),
+    );
   }
 
-  Future<void> _onAutoTransaction(ParsedTransaction parsed) async {
-    // Skip duplicates
-    if (_isDuplicate(amount: parsed.amount, merchant: parsed.merchant)) {
-      return;
-    }
-
-    // Skip income — don't log, don't show snackbar
-    if (parsed.isIncome) return;
-
-    await addExpense(
-      title: parsed.merchant,
-      amount: parsed.amount,
-      category: parsed.suggestedCategory,
-      date: DateTime.now(),
-      notes: 'Auto-detected from notification',
-      merchant: parsed.merchant,
-    );
-    _lastAutoTransaction = parsed;
-    notifyListeners();
+  Future<void> _onAutoTransaction(
+    ParsedTransaction? parsed,
+    String eventId,
+    DateTime occurredAt,
+  ) async {
+    final repository = _readyRepository();
+    final epoch = _epoch;
+    final ignored =
+        parsed == null ||
+        parsed.isIncome ||
+        _isDuplicate(amount: parsed.amount, merchant: parsed.merchant);
+    final expense = ignored
+        ? null
+        : Expense(
+            id: _uuid.v4(),
+            title: parsed.merchant,
+            amount: parsed.amount,
+            category: parsed.suggestedCategory,
+            date: occurredAt,
+            merchant: parsed.merchant,
+            notes: 'Auto-detected from notification',
+            source: ExpenseSource.notification,
+            reviewStatus: parsed.suggestedCategory == ExpenseCategory.other
+                ? ExpenseReviewStatus.needsReview
+                : ExpenseReviewStatus.confirmed,
+          );
+    final saved = await repository.capture(expense, eventId);
+    if (!_current(epoch, repository.userId)) return;
+    _publish(saved);
+    if (!ignored) _lastAutoTransaction = parsed;
+    unawaited(syncPendingChanges());
   }
 
   Future<void> requestNotificationPermission() async =>
@@ -164,7 +262,7 @@ class ExpenseProvider extends ChangeNotifier {
 
   Future<void> recheckNotificationPermission() async {
     final granted = await _notificationBridge.isPermissionGranted();
-    if (granted && !_hasNotificationPermission) {
+    if (granted && _storageReady && _nativeReady) {
       _notificationBridge.startListening();
     }
     _hasNotificationPermission = granted;
@@ -180,8 +278,9 @@ class ExpenseProvider extends ChangeNotifier {
 
   void _recomputeDerivedData() {
     final now = DateTime.now();
-    final monthly = _expenses
-        .where((e) => e.date.month == now.month && e.date.year == now.year);
+    final monthly = _expenses.where(
+      (e) => e.date.month == now.month && e.date.year == now.year,
+    );
 
     _monthlyTotal = monthly
         .where((e) => e.category != ExpenseCategory.income)
@@ -207,13 +306,131 @@ class ExpenseProvider extends ChangeNotifier {
 
   // ── CRUD ──────────────────────────────────────────────────────────────────
 
-  Future<void> loadData() async {
-    _isLoading = true;
-    notifyListeners();
-    _expenses = await _service.getExpenses();
+  bool _current(int epoch, String userId) =>
+      !_disposed &&
+      epoch == _epoch &&
+      _activeUserId == userId &&
+      SupabaseService.client.auth.currentUser?.id == userId;
+
+  void _publish(ExpenseLocalState state) {
+    _expenses = state.expenses;
+    _pendingOperations = state.pendingOperations;
     _recomputeDerivedData();
-    _isLoading = false;
     notifyListeners();
+  }
+
+  Future<void> loadData() async {
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    if (userId == null || _disposed) return;
+    if (_activeUserId != userId) reset();
+    final epoch = _epoch;
+    _activeUserId = userId;
+    _isLoading = true;
+    _loadError = null;
+    notifyListeners();
+    final opening = _opening.then((_) async {
+      if (!_current(epoch, userId)) return;
+      if (_repository != null) return;
+      final repository = await ExpenseRepository.open(userId);
+      if (!_current(epoch, userId)) {
+        await repository.close();
+        return;
+      }
+      _repository = repository;
+    });
+    _opening = opening.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    try {
+      await opening;
+      if (!_current(epoch, userId)) return;
+      final repository = _repository!;
+      final local = await repository.read();
+      if (!_current(epoch, userId)) return;
+      try {
+        await _notificationBridge.setAccount(userId);
+        _nativeReady = true;
+        _captureError = null;
+      } catch (_) {
+        _nativeReady = false;
+        _captureError =
+            'Automatic capture is unavailable. You can keep adding expenses manually.';
+      }
+      if (!_current(epoch, userId)) return;
+      _storageReady = true;
+      _storageError = null;
+      _isLoading = false;
+      _publish(local);
+      _hasNotificationPermission = await _notificationBridge
+          .isPermissionGranted();
+      if (!_current(epoch, userId)) return;
+      if (_hasNotificationPermission && _nativeReady)
+        _notificationBridge.startListening();
+      if (_nativeReady &&
+          await _notificationBridge.captureNeedsAttention() &&
+          _current(epoch, userId)) {
+        _captureError =
+            'Capture needs review: some older or overflowed notifications may be missing.';
+      }
+      await syncPendingChanges();
+      if (!_current(epoch, userId)) return;
+      final generation = repository.generation;
+      try {
+        final remote = await _service.getExpenses(expectedUserId: userId);
+        if (!_current(epoch, userId)) return;
+        final merged = await repository.refresh(remote, generation);
+        if (_current(epoch, userId)) _publish(merged);
+      } catch (_) {
+        if (_current(epoch, userId)) {
+          _loadError = 'Could not refresh transactions. Showing saved data.';
+        }
+      }
+    } catch (error, stack) {
+      if (kDebugMode || const bool.fromEnvironment('STORAGE_DIAGNOSTICS')) {
+        // Do not print exception messages: SQLite errors can contain payloads.
+        debugPrint('Expense storage open failed: ${error.runtimeType}');
+        debugPrintStack(stackTrace: stack, maxFrames: 12);
+      }
+      if (_current(epoch, userId)) {
+        _storageReady = false;
+        _storageError =
+            'Your saved records could not be opened safely. Retry after unlocking your device. Your existing files have been kept.';
+        _notificationBridge.stopListening();
+        final failed = _repository;
+        _repository = null;
+        if (failed != null) await failed.close();
+      }
+    } finally {
+      if (_current(epoch, userId)) {
+        _isLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  ExpenseRepository _readyRepository() {
+    if (!_storageReady ||
+        _repository == null ||
+        SupabaseService.client.auth.currentUser?.id != _activeUserId) {
+      throw StateError('Expense storage is not ready. Please retry from Home.');
+    }
+    return _repository!;
+  }
+
+  Future<void> _commit(
+    Future<ExpenseLocalState> Function(ExpenseRepository) action,
+  ) async {
+    final repository = _readyRepository();
+    final epoch = _epoch;
+    final state = await action(repository);
+    if (!_current(epoch, repository.userId)) {
+      throw StateError(
+        'Account changed. The change was saved to the original account.',
+      );
+    }
+    _publish(state);
+    unawaited(syncPendingChanges());
   }
 
   Future<void> addExpense({
@@ -224,28 +441,12 @@ class ExpenseProvider extends ChangeNotifier {
     String? notes,
     String? customCategoryId,
     String? merchant,
-  }) async {
-    final expenseId = _uuid.v4();
-    final optimisticExpense = Expense(
-      id: expenseId,
-      title: title,
-      amount: amount,
-      category: category,
-      date: date,
-      notes: notes,
-      customCategoryId: customCategoryId,
-      merchant: merchant,
-    );
-
-    // Optimistic Update
-    _expenses = [optimisticExpense, ..._expenses]
-      ..sort((a, b) => b.date.compareTo(a.date));
-    _recomputeDerivedData();
-    notifyListeners();
-
-    try {
-      final newExpense = await _service.addExpense(
-        id: expenseId,
+    ExpenseSource source = ExpenseSource.manual,
+    ExpenseReviewStatus reviewStatus = ExpenseReviewStatus.confirmed,
+  }) => _commit(
+    (repository) => repository.save(
+      Expense(
+        id: _uuid.v4(),
         title: title,
         amount: amount,
         category: category,
@@ -253,75 +454,89 @@ class ExpenseProvider extends ChangeNotifier {
         notes: notes,
         customCategoryId: customCategoryId,
         merchant: merchant,
-      );
-      // Replace optimistic item with server-confirmed item just in case
-      _expenses = _expenses.map((e) => e.id == expenseId ? newExpense : e).toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
-      _recomputeDerivedData();
-      notifyListeners();
-    } catch (e) {
-      if (e is TimeoutException || e.toString().contains('TimeoutException') || e.toString().contains('SocketException')) {
-        debugPrint('Network timeout/lag on addExpense. Keeping optimistic item $expenseId. Error: $e');
-        return; // Resolve successfully so UI proceeds!
+        source: source,
+        reviewStatus: reviewStatus,
+      ),
+    ),
+  );
+
+  Future<void> updateExpense(Expense updated) =>
+      _commit((repository) => repository.save(updated));
+
+  Future<void> deleteExpense(String id) =>
+      _commit((repository) => repository.delete(id));
+
+  Future<void> syncPendingChanges() async {
+    if (_isSyncing || !_storageReady || _repository == null) return;
+    final repository = _repository!;
+    final epoch = _epoch;
+    final userId = repository.userId;
+    if (!_current(epoch, userId)) return;
+    _isSyncing = true;
+    _syncError = null;
+    notifyListeners();
+    try {
+      while (_current(epoch, userId)) {
+        final row = await repository.nextReady(DateTime.now().toUtc());
+        if (!_current(epoch, userId) || row == null) break;
+        final operation = ExpenseSyncOperation.fromJson(
+          Map<String, dynamic>.from(jsonDecode(row.payload) as Map),
+        );
+        try {
+          final expected = await repository.prepare(row);
+          if (!_current(epoch, userId)) return;
+          final revision = await _service.applyOperation(
+            operation,
+            expected,
+            userId,
+          );
+          if (!_current(epoch, userId)) return;
+          final saved = await repository.acknowledge(
+            operation,
+            revision: revision,
+          );
+          if (_current(epoch, userId)) _publish(saved);
+        } catch (error) {
+          if (!_current(epoch, userId)) return;
+          await repository.recordFailure(row, error, DateTime.now().toUtc());
+          unawaited(DiagnosticsService.record(DiagnosticCode.syncFailure));
+        }
       }
-      // Revert on hard database/validation failure
-      _expenses = _expenses.where((e) => e.id != expenseId).toList();
-      _recomputeDerivedData();
-      notifyListeners();
-      rethrow;
+    } catch (_) {
+      if (_current(epoch, userId)) {
+        _syncError = 'Some changes are saved on this device and will retry.';
+      }
+    } finally {
+      if (_current(epoch, userId)) {
+        try {
+          _attentionCount = await repository.attentionCount();
+        } catch (_) {
+          if (_current(epoch, userId))
+            _syncError =
+                'Could not read sync status. Your stored changes have been kept.';
+        }
+        if (!_current(epoch, userId)) return;
+        _isSyncing = false;
+        if (_pendingOperations.isNotEmpty)
+          _syncError = _attentionCount > 0
+              ? 'Some changes need attention. Check your connection or sign in again; revision conflicts require review.'
+              : 'Changes are saved locally and waiting to sync.';
+        notifyListeners();
+      }
     }
   }
 
-  Future<void> updateExpense(Expense updated) async {
-    final oldExpenseIndex = _expenses.indexWhere((e) => e.id == updated.id);
-    if (oldExpenseIndex == -1) return;
-    final oldExpense = _expenses[oldExpenseIndex];
-
-    // Optimistic Update
-    _expenses = _expenses.map((e) => e.id == updated.id ? updated : e).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-    _recomputeDerivedData();
-    notifyListeners();
-
-    try {
-      await _service.updateExpense(updated);
-    } catch (e) {
-      if (e is TimeoutException || e.toString().contains('TimeoutException') || e.toString().contains('SocketException')) {
-        debugPrint('Network timeout/lag on updateExpense. Keeping optimistic update. Error: $e');
-        return; // Resolve successfully so UI proceeds!
-      }
-      // Revert on failure
-      _expenses = _expenses.map((e) => e.id == updated.id ? oldExpense : e).toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
-      _recomputeDerivedData();
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  Future<void> deleteExpense(String id) async {
-    final deletedIndex = _expenses.indexWhere((e) => e.id == id);
-    if (deletedIndex == -1) return;
-    final deletedExpense = _expenses[deletedIndex];
-
-    // Optimistic Update
-    _expenses = _expenses.where((e) => e.id != id).toList();
-    _recomputeDerivedData();
-    notifyListeners();
-
-    try {
-      await _service.deleteExpense(id);
-    } catch (e) {
-      if (e is TimeoutException || e.toString().contains('TimeoutException') || e.toString().contains('SocketException')) {
-        debugPrint('Network timeout/lag on deleteExpense. Keeping optimistic delete. Error: $e');
-        return; // Resolve successfully so UI proceeds!
-      }
-      // Revert on failure
-      _expenses = [..._expenses, deletedExpense]
-        ..sort((a, b) => b.date.compareTo(a.date));
-      _recomputeDerivedData();
-      notifyListeners();
-      rethrow;
-    }
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
+    _disposed = true;
+    _epoch++;
+    _authSubscription?.cancel();
+    _notificationBridge.stopListening();
+    final repository = _repository;
+    _repository = null;
+    if (repository != null) unawaited(repository.close());
+    super.dispose();
   }
 }

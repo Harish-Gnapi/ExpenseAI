@@ -2,7 +2,15 @@ plugins {
     id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
+}
+
+val isStage1TestBuild = project.hasProperty("stage1Test") || project.hasProperty("STAGE1TEST") ||
+    project.findProperty("target")?.toString()?.contains("integration_test") == true
+
+// Isolated tests must not use production Firebase configuration.
+if (file("google-services.json").exists() && !isStage1TestBuild) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 android {
@@ -22,6 +30,10 @@ android {
 
     defaultConfig {
         applicationId = "com.expenseai.expense_tracker"
+        manifestPlaceholders["appLabel"] = if (isStage1TestBuild) "ExpenseAI Stage 1 Test" else "Spendly"
+        if (isStage1TestBuild) {
+            applicationIdSuffix = ".stage1test"
+        }
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

@@ -8,9 +8,9 @@
 
 # 🚀 ExpenseAI
 
-### AI-Powered Personal Finance & Wealth Management Platform
+### Automatic spending, shared expenses, and purchase goals
 
-Track • Analyze • Optimize • Grow
+Capture • Understand • Settle • Save
 
 <br>
 
@@ -22,18 +22,23 @@ Track • Analyze • Optimize • Grow
 
 ---
 
-# ✨ Features
+# ✨ Core Features
 
-- 🤖 AI-Powered Financial Insights
-- 📊 Premium Analytics Dashboard
-- 🎯 AI Savings Coach
+- 🔔 Automatic Android Transaction Capture
+- 💸 Local-First Expense Ledger
+- 🔎 Transaction Search, Filters & Review Queue
+- 📊 Monthly and Category Budgets
+- 👥 Group Expenses and Settlements
+- 🎯 Purchase Savings Goals
+- 🧾 Receipt-Assisted Expense Entry
 - 🔒 Biometric Security
-- 💸 Smart Expense Tracking
-- 👥 Group Expense Splitting
-- 🏆 Gamification & XP System
-- ⚡ Offline-First Syncing
 - 📄 PDF Statement Exports
-- 📈 Financial Health Scoring
+
+AI is used as optional support for receipt extraction and contextual goal
+guidance. It is not required for the core ledger.
+
+See [the high-level design](docs/ExpenseAI-HLD.md) for architecture, tradeoffs,
+and the staged delivery plan.
 
 ---
 
@@ -87,13 +92,11 @@ Track • Analyze • Optimize • Grow
 
 # ✨ Core Features & Domain Map
 
-## 🤖 AI Insights & Financial Coaching
+## 🤖 Supportive AI
 
-- Gemini-2.5-Flash Integration
-- Smart AI Insight Caching
-- Financial Health Scoring
-- Spending Predictions
-- Personalized Savings Recommendations
+- Receipt field extraction
+- Contextual savings-goal guidance
+- Deterministic fallbacks when AI is unavailable
 
 ## 💬 SMS Transaction Parsing Engine
 
@@ -110,12 +113,12 @@ Track • Analyze • Optimize • Grow
 - Spending Gauges & Visual Analytics
 - Real-time Remaining Balance Tracking
 
-## 🏆 Gamification & Goals
+## 🎯 Purchase Goals
 
-- XP & Badge Progression
-- Savings Milestones
-- Weekly Streak Tracking
-- Confetti Reward Animations
+- Recorded contribution history
+- Remaining amount and deadline tracking
+- Required weekly or monthly contribution
+- Optional milestone celebration
 
 ## 🤝 Group Expense Splitting
 
@@ -129,7 +132,7 @@ Track • Analyze • Optimize • Grow
 - Local Biometrics
 - Secure Pin Lock
 - Encrypted Secure Storage
-- Offline-First Architecture
+- Durable local expense cache and sync outbox
 
 ---
 
@@ -177,12 +180,10 @@ lib/
 
 # 🔮 Future Roadmap
 
-- 📱 Home Screen Widgets
-- 🧠 AI Receipt OCR
+- 🔐 Encrypted structured local database
+- 📱 Refined Home Screen Widgets
 - 🌍 Multi-Currency Support
-- 📊 Investment Portfolio Tracking
 - 🏦 Bank API Integrations
-- 🪙 Crypto Tracking
 - 📅 Smart Subscription Detection
 
 ---

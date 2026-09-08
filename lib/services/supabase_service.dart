@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/constants.dart';
+import 'secure_session_storage.dart';
 
 /// Singleton service for Supabase client initialization and access
 class SupabaseService {
@@ -12,6 +13,10 @@ class SupabaseService {
     await Supabase.initialize(
       url: supabaseUrl,
       anonKey: supabaseAnonKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: SecureSessionStorage('sb-${Uri.parse(supabaseUrl).host.split('.').first}-auth-token'),
+        pkceAsyncStorage: SecurePkceStorage(),
+      ),
     );
   }
 }

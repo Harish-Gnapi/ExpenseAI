@@ -78,6 +78,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         date: _date,
         notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         clearCustomCategory: _category != ExpenseCategory.other,
+        reviewStatus: ExpenseReviewStatus.confirmed,
       );
 
       await context.read<ExpenseProvider>().updateExpense(updated);
@@ -105,7 +106,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Error: $e'),
+          content: const Text('Could not save your changes on this device. Please retry.'),
           backgroundColor: AppColors.accent,
         ));
         setState(() => _isSaving = false);
@@ -176,7 +177,8 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                 style: TextStyle(color: cs.onSurface, fontSize: 15),
                 decoration: InputDecoration(
                   hintText: 'e.g. Lunch at Cafe',
-                  prefixIcon: Icon(_category.icon, color: _category.color, size: 18),
+                  prefixIcon:
+                      Icon(_category.icon, color: _category.color, size: 18),
                 ),
                 validator: (v) => v == null || v.trim().isEmpty
                     ? 'Please enter a title'
@@ -213,7 +215,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         gradient: const LinearGradient(
-          colors: [AppColors.surfaceCard, AppColors.surface, AppColors.background],
+          colors: [
+            AppColors.surfaceCard,
+            AppColors.surface,
+            AppColors.background
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -283,8 +289,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                     ),
                     validator: (v) {
                       if (v == null || v.isEmpty) return 'Required';
-                      if (double.tryParse(v) == null ||
-                          double.parse(v) <= 0) {
+                      if (double.tryParse(v) == null || double.parse(v) <= 0) {
                         return 'Enter valid amount';
                       }
                       return null;
@@ -314,9 +319,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: selected
-                  ? cat.color.withValues(alpha: 0.15)
-                  : cs.surface,
+              color: selected ? cat.color.withValues(alpha: 0.15) : cs.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: selected ? cat.color : cs.outline.withOpacity(0.3),
@@ -333,12 +336,9 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
                 Text(
                   cat.label,
                   style: TextStyle(
-                    color: selected
-                        ? cat.color
-                        : cs.onSurface.withOpacity(0.6),
+                    color: selected ? cat.color : cs.onSurface.withOpacity(0.6),
                     fontSize: 12,
-                    fontWeight:
-                        selected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ],
@@ -353,13 +353,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     return GestureDetector(
       onTap: _selectDate,
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
           color: cs.surface,
           borderRadius: BorderRadius.circular(14),
-          border:
-              Border.all(color: cs.outline.withOpacity(0.3), width: 0.5),
+          border: Border.all(color: cs.outline.withOpacity(0.3), width: 0.5),
         ),
         child: Row(
           children: [
@@ -442,8 +440,18 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
 
   String _monthName(int m) {
     const months = [
-      'Jan','Feb','Mar','Apr','May','Jun',
-      'Jul','Aug','Sep','Oct','Nov','Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return months[m - 1];
   }

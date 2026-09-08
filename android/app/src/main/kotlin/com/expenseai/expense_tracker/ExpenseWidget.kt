@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.graphics.Color
 import android.widget.RemoteViews
 
@@ -102,8 +101,13 @@ class ExpenseWidget : AppWidgetProvider() {
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
 
-        fun getPrefs(context: Context): SharedPreferences =
-            context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        class WidgetValues(private val data: org.json.JSONObject) {
+            fun getString(key: String, fallback: String): String =
+                data.optString(key.removePrefix("widget_"), "—")
+        }
+        fun getPrefs(context: Context): WidgetValues = WidgetValues(try {
+            SecureNativeStore.read(context,"widget")
+        } catch (_: Exception) { org.json.JSONObject() })
 
         fun isSystemDark(context: Context): Boolean {
             val uiMode = context.resources.configuration.uiMode and

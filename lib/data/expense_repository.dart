@@ -1,0 +1,316 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:drift/drift.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+import '../models/expense.dart';
+import '../services/expense_local_store.dart';
+import 'local/app_database.dart';
+import 'local/legacy_expense_migrator.dart';
+import '../domain/sync/retry_policy.dart';
+import '../services/secure_legacy_preferences.dart';
+
+/// Owns one account handle. All mutations and snapshots are serialized.
+class ExpenseRepository {
+  ExpenseRepository(this.userId, this.database);
+  final String userId;
+  final AppDatabase database;
+  Future<void> _tail = Future.value();
+  bool _closed = false;
+  bool _closing = false;
+  Future<void>? _closeFuture;
+  int generation = 0;
+
+  static Future<ExpenseRepository> open(String userId) async {
+    final db = await AppDatabase.openForAccount(userId);
+    try {
+      await SecureLegacyPreferences.migrate();
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'expense_local_state_v1:$userId';
+      await LegacyExpenseMigrator(db).migrate(
+        readLegacy: () async => prefs.getString(key),
+        deleteLegacy: () async {
+          if (prefs.containsKey(key) && !await prefs.remove(key)) {
+            throw StateError('Legacy cleanup failed');
+          }
+        },
+      );
+      return ExpenseRepository(userId, db);
+    } catch (_) {
+      await db.close();
+      rethrow;
+    }
+  }
+
+  Future<T> _serial<T>(Future<T> Function() work) {
+    if (_closing || _closed)
+      return Future.error(StateError('Account storage is closed'));
+    final result = _tail.then((_) {
+      if (_closed) throw StateError('Account storage is closed');
+      return work();
+    });
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  Future<ExpenseLocalState> _snapshot() async {
+    final rows = await (database.select(
+      database.localTransactions,
+    )..where((r) => r.deletedAt.isNull())).get();
+    final queue = await (database.select(
+      database.localOutbox,
+    )..orderBy([(r) => OrderingTerm.asc(r.sequence)])).get();
+    final expenses =
+        rows
+            .map(
+              (r) => Expense.fromJson({
+                ...Map<String, dynamic>.from(jsonDecode(r.payload) as Map),
+                'revision': r.serverRevision,
+              }),
+            )
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+    return ExpenseLocalState(
+      expenses: expenses,
+      pendingOperations: queue
+          .map(
+            (r) => ExpenseSyncOperation.fromJson(
+              Map<String, dynamic>.from(jsonDecode(r.payload) as Map),
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Future<ExpenseLocalState> read() => _serial(_snapshot);
+
+  Future<void> _put(Expense expense, {bool fromServer = false}) async {
+    final prior = await (database.select(
+      database.localTransactions,
+    )..where((r) => r.id.equals(expense.id))).getSingleOrNull();
+    await database
+        .into(database.localTransactions)
+        .insertOnConflictUpdate(
+          LocalTransactionsCompanion.insert(
+            id: expense.id,
+            amountPaise: expenseAmountPaise(expense.amount),
+            payload: jsonEncode(expense.toJson()),
+            serverRevision: Value(
+              fromServer
+                  ? expense.revision
+                  : (prior?.serverRevision ?? expense.revision),
+            ),
+            deletedAt: const Value(null),
+          ),
+        );
+  }
+
+  Future<ExpenseLocalState> save(Expense expense) =>
+      _mutate(expense.id, expense);
+  Future<ExpenseLocalState> delete(String id) => _mutate(id, null);
+
+  Future<ExpenseLocalState> capture(Expense? expense, String eventId) =>
+      expense == null
+      ? _serial(() async {
+          await database
+              .into(database.captureReceipts)
+              .insert(
+                CaptureReceiptsCompanion.insert(
+                  eventId: eventId,
+                  outcome: 'ignored',
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+          return _snapshot();
+        })
+      : _mutate(expense.id, expense, eventId: eventId);
+
+  Future<ExpenseLocalState> _mutate(
+    String id,
+    Expense? expense, {
+    String? eventId,
+  }) => _serial(() async {
+    await database.transaction(() async {
+      if (eventId != null) {
+        final prior = await (database.select(
+          database.captureReceipts,
+        )..where((r) => r.eventId.equals(eventId))).getSingleOrNull();
+        if (prior != null) return;
+      }
+      if (expense != null) {
+        await _put(expense);
+      } else {
+        await (database.update(
+          database.localTransactions,
+        )..where((r) => r.id.equals(id))).write(
+          LocalTransactionsCompanion(deletedAt: Value(DateTime.now().toUtc())),
+        );
+      }
+      final last =
+          await (database.select(database.localOutbox)
+                ..orderBy([(r) => OrderingTerm.desc(r.sequence)])
+                ..limit(1))
+              .getSingleOrNull();
+      final operation = ExpenseSyncOperation(
+        id: const Uuid().v4(),
+        type: expense == null
+            ? ExpenseSyncOperationType.delete
+            : ExpenseSyncOperationType.upsert,
+        expenseId: id,
+        expense: expense,
+        queuedAt: DateTime.now().toUtc(),
+      );
+      await database
+          .into(database.localOutbox)
+          .insert(
+            LocalOutboxCompanion.insert(
+              id: operation.id,
+              expenseId: id,
+              payload: jsonEncode(operation.toJson()),
+              sequence: (last?.sequence ?? -1) + 1,
+            ),
+          );
+      if (eventId != null)
+        await database
+            .into(database.captureReceipts)
+            .insert(
+              CaptureReceiptsCompanion.insert(
+                eventId: eventId,
+                outcome: 'saved',
+              ),
+            );
+    });
+    generation++;
+    return _snapshot();
+  });
+
+  /// An old acknowledgement never overwrites a newer local edit.
+  Future<ExpenseLocalState> acknowledge(
+    ExpenseSyncOperation operation, {
+    int? revision,
+  }) => _serial(() async {
+    await database.transaction(() async {
+      final pending = await (database.select(
+        database.localOutbox,
+      )..where((r) => r.id.equals(operation.id))).getSingleOrNull();
+      // A delayed duplicate acknowledgement cannot regress a later revision.
+      if (pending == null) return;
+      if (revision != null) {
+        await (database.update(database.localTransactions)
+              ..where((r) => r.id.equals(operation.expenseId)))
+            .write(LocalTransactionsCompanion(serverRevision: Value(revision)));
+      }
+      await (database.delete(
+        database.localOutbox,
+      )..where((r) => r.id.equals(operation.id))).go();
+    });
+    generation++;
+    return _snapshot();
+  });
+
+  Future<LocalOutboxData?> nextReady(DateTime now) => _serial(() async {
+    final rows = await (database.select(
+      database.localOutbox,
+    )..orderBy([(r) => OrderingTerm.asc(r.sequence)])).get();
+    final seen = <String>{};
+    for (final row in rows) {
+      if (!seen.add(row.expenseId)) continue;
+      if (!['pending', 'offline'].contains(row.status)) continue;
+      if (row.nextAttemptAt != null && row.nextAttemptAt!.isAfter(now))
+        continue;
+      return row;
+    }
+    return null;
+  });
+
+  Future<int> prepare(LocalOutboxData operation) => _serial(() async {
+    final payload = Map<String, dynamic>.from(
+      jsonDecode(operation.payload) as Map,
+    );
+    if (payload['expected_revision'] is int)
+      return payload['expected_revision'] as int;
+    final row = await (database.select(
+      database.localTransactions,
+    )..where((r) => r.id.equals(operation.expenseId))).getSingleOrNull();
+    final revision = row?.serverRevision ?? 0;
+    payload['expected_revision'] = revision;
+    await (database.update(database.localOutbox)
+          ..where((r) => r.id.equals(operation.id)))
+        .write(LocalOutboxCompanion(payload: Value(jsonEncode(payload))));
+    return revision;
+  });
+
+  Future<void> recordFailure(LocalOutboxData row, Object error, DateTime now) =>
+      _serial(() async {
+        final decision = classifySyncFailure(error, row.attemptCount);
+        final attempts = row.attemptCount + (decision.consumeAttempt ? 1 : 0);
+        await (database.update(
+          database.localOutbox,
+        )..where((r) => r.id.equals(row.id))).write(
+          LocalOutboxCompanion(
+            status: Value(decision.status),
+            attemptCount: Value(attempts),
+            nextAttemptAt: Value(now.add(syncBackoff(attempts))),
+          ),
+        );
+      });
+
+  Future<int> attentionCount() => _serial(
+    () async => (await database.select(database.localOutbox).get())
+        .where((r) => ['attention', 'auth', 'conflict'].contains(r.status))
+        .length,
+  );
+
+  Future<List<LocalOutboxData>> syncHealth() => _serial(
+    () => (database.select(
+      database.localOutbox,
+    )..orderBy([(r) => OrderingTerm.asc(r.sequence)])).get(),
+  );
+
+  Future<void> retryPending() => _serial(() async {
+    // Conflicts require reconciliation, never silently overwrite server state.
+    await (database.update(
+      database.localOutbox,
+    )..where((r) => r.status.isNotValue('conflict'))).write(
+      const LocalOutboxCompanion(
+        status: Value('pending'),
+        attemptCount: Value(0),
+        nextAttemptAt: Value(null),
+      ),
+    );
+  });
+
+  /// Discard stale network snapshots if local state changed while fetching.
+  Future<ExpenseLocalState> refresh(
+    List<Expense> remote,
+    int expectedGeneration,
+  ) => _serial(() async {
+    if (expectedGeneration != generation) return _snapshot();
+    await database.transaction(() async {
+      final local = await _snapshot();
+      final pending = local.pendingOperations.map((op) => op.expenseId).toSet();
+      final remoteIds = remote.map((e) => e.id).toSet();
+      for (final expense in remote) {
+        if (!pending.contains(expense.id))
+          await _put(expense, fromServer: true);
+      }
+      for (final expense in local.expenses) {
+        if (!pending.contains(expense.id) && !remoteIds.contains(expense.id)) {
+          await (database.delete(
+            database.localTransactions,
+          )..where((r) => r.id.equals(expense.id))).go();
+        }
+      }
+    });
+    generation++;
+    return _snapshot();
+  });
+
+  Future<void> close() {
+    _closing = true;
+    return _closeFuture ??= _tail.then((_) async {
+      _closed = true;
+      await database.close();
+    });
+  }
+}

@@ -71,7 +71,8 @@ class InsightsService {
 
   /// Category with highest spending this month.
   static MapEntry<ExpenseCategory, double>? topCategory(
-      Map<ExpenseCategory, double> breakdown) {
+    Map<ExpenseCategory, double> breakdown,
+  ) {
     if (breakdown.isEmpty) return null;
     return breakdown.entries.reduce((a, b) => a.value > b.value ? a : b);
   }
@@ -90,21 +91,22 @@ class InsightsService {
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final projectedTotal = dailyAvg * daysInMonth;
     final lastMonthTotal = expenses
-        .where(
-            (e) => e.date.month == now.month - 1 && e.date.year == now.year)
+        .where((e) => e.date.month == now.month - 1 && e.date.year == now.year)
         .fold(0.0, (s, e) => s + e.amount);
 
     if (projectedTotal > monthlyTotal * 1.2 && monthlyTotal > 0) {
-      insights.add(InsightItem(
-        icon: '📈',
-        title: 'Spending Pace Alert',
-        description:
-            'At your current rate you\'ll spend roughly ₹${projectedTotal.toStringAsFixed(0)} '
-            'this month — ${((projectedTotal - monthlyTotal) / monthlyTotal * 100).toStringAsFixed(0)}% '
-            'more than what you\'ve spent so far.',
-        savingsAmount: 0,
-        type: InsightType.warning,
-      ));
+      insights.add(
+        InsightItem(
+          icon: '📈',
+          title: 'Spending Pace Alert',
+          description:
+              'At your current rate you\'ll spend roughly ₹${projectedTotal.toStringAsFixed(0)} '
+              'this month — ${((projectedTotal - monthlyTotal) / monthlyTotal * 100).toStringAsFixed(0)}% '
+              'more than what you\'ve spent so far.',
+          savingsAmount: 0,
+          type: InsightType.warning,
+        ),
+      );
     }
 
     // ── Compare to last month ─────────────────────────────────────────────
@@ -112,25 +114,29 @@ class InsightsService {
       final diff = monthlyTotal - lastMonthTotal;
       final pct = (diff.abs() / lastMonthTotal * 100).toStringAsFixed(0);
       if (diff < 0) {
-        insights.add(InsightItem(
-          icon: '🎯',
-          title: 'Great Progress!',
-          description:
-              'You\'ve spent $pct% less than last month so far. '
-              'Keep it up — you\'re trending in the right direction.',
-          savingsAmount: diff.abs(),
-          type: InsightType.positive,
-        ));
+        insights.add(
+          InsightItem(
+            icon: '🎯',
+            title: 'Great Progress!',
+            description:
+                'You\'ve spent $pct% less than last month so far. '
+                'Keep it up — you\'re trending in the right direction.',
+            savingsAmount: diff.abs(),
+            type: InsightType.positive,
+          ),
+        );
       } else if (diff > lastMonthTotal * 0.2) {
-        insights.add(InsightItem(
-          icon: '⚠️',
-          title: 'Higher Than Last Month',
-          description:
-              'You\'re spending $pct% more than the same period last month. '
-              'Review your top categories to find where you can cut back.',
-          savingsAmount: 0,
-          type: InsightType.warning,
-        ));
+        insights.add(
+          InsightItem(
+            icon: '⚠️',
+            title: 'Higher Than Last Month',
+            description:
+                'You\'re spending $pct% more than the same period last month. '
+                'Review your top categories to find where you can cut back.',
+            savingsAmount: 0,
+            type: InsightType.warning,
+          ),
+        );
       }
     }
 
@@ -138,46 +144,52 @@ class InsightsService {
     final top = topCategory(breakdown);
     if (top != null && monthlyTotal > 0) {
       final pct = (top.value / monthlyTotal * 100).toStringAsFixed(0);
-      insights.add(InsightItem(
-        icon: _categoryIcon(top.key),
-        title: '${top.key.label} is Your Top Spend',
-        description:
-            'You\'ve spent ₹${top.value.toStringAsFixed(0)} on ${top.key.label} '
-            'this month — $pct% of your total spending.',
-        savingsAmount: 0,
-        type: top.value / monthlyTotal > 0.5
-            ? InsightType.warning
-            : InsightType.info,
-      ));
+      insights.add(
+        InsightItem(
+          icon: _categoryIcon(top.key),
+          title: '${top.key.label} is Your Top Spend',
+          description:
+              'You\'ve spent ₹${top.value.toStringAsFixed(0)} on ${top.key.label} '
+              'this month — $pct% of your total spending.',
+          savingsAmount: 0,
+          type: top.value / monthlyTotal > 0.5
+              ? InsightType.warning
+              : InsightType.info,
+        ),
+      );
     }
 
     // ── Subscription count ────────────────────────────────────────────────
     final subCount = _countMerchantRecurrences(expenses);
     if (subCount > 0) {
-      insights.add(InsightItem(
-        icon: '🔄',
-        title: 'Recurring Payments Detected',
-        description:
-            '$subCount merchant${subCount > 1 ? 's appear' : ' appears'} '
-            'to charge you every month. Check the Subscriptions section '
-            'to review them.',
-        savingsAmount: 0,
-        type: InsightType.info,
-      ));
+      insights.add(
+        InsightItem(
+          icon: '🔄',
+          title: 'Recurring Payments Detected',
+          description:
+              '$subCount merchant${subCount > 1 ? 's appear' : ' appears'} '
+              'to charge you every month. Check the Subscriptions section '
+              'to review them.',
+          savingsAmount: 0,
+          type: InsightType.info,
+        ),
+      );
     }
 
     // ── Daily average ─────────────────────────────────────────────────────
     if (dailyAvg > 0) {
-      insights.add(InsightItem(
-        icon: '📅',
-        title: 'Daily Spending Average',
-        description:
-            'You\'re spending an average of ₹${dailyAvg.toStringAsFixed(0)} per day '
-            'this month. Over a full year that\'s '
-            '₹${(dailyAvg * 365).toStringAsFixed(0)}.',
-        savingsAmount: 0,
-        type: InsightType.info,
-      ));
+      insights.add(
+        InsightItem(
+          icon: '📅',
+          title: 'Daily Spending Average',
+          description:
+              'You\'re spending an average of ₹${dailyAvg.toStringAsFixed(0)} per day '
+              'this month. Over a full year that\'s '
+              '₹${(dailyAvg * 365).toStringAsFixed(0)}.',
+          savingsAmount: 0,
+          type: InsightType.info,
+        ),
+      );
     }
 
     return insights;
@@ -186,8 +198,7 @@ class InsightsService {
   static int _countMerchantRecurrences(List<Expense> expenses) {
     final monthSets = <String, Set<String>>{};
     for (final e in expenses) {
-      final merchant =
-          (e.merchant ?? e.title).trim().toLowerCase();
+      final merchant = (e.merchant ?? e.title).trim().toLowerCase();
       final key = '$merchant|${e.amount.toStringAsFixed(2)}';
       monthSets.putIfAbsent(key, () => {});
       monthSets[key]!.add('${e.date.year}-${e.date.month}');
@@ -211,6 +222,7 @@ class InsightsService {
         return '💊';
       case ExpenseCategory.education:
         return '📚';
+      case ExpenseCategory.uncategorized:
       case ExpenseCategory.other:
         return '📦';
       case ExpenseCategory.income:

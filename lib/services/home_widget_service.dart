@@ -1,4 +1,6 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
+import 'supabase_service.dart';
+import '../data/local/database_key_store.dart';
 
 /// Bridges Flutter data to Android home screen widgets.
 ///
@@ -18,19 +20,32 @@ class HomeWidgetService {
     required double monthlySpend,
     required double monthlyBudget,
     required String topCategory,
+    String? expectedUserId,
   }) async {
     final budgetRemaining = monthlyBudget - monthlySpend;
     final budgetPercent = monthlyBudget > 0
-        ? ((monthlySpend / monthlyBudget) * 100).clamp(0, 100).toStringAsFixed(0)
+        ? ((monthlySpend / monthlyBudget) * 100)
+              .clamp(0, 100)
+              .toStringAsFixed(0)
         : '0';
 
-    final prefs = await SharedPreferences.getInstance();
-    await Future.wait([
-      prefs.setString('today_spend', '₹${todaySpend.toStringAsFixed(0)}'),
-      prefs.setString('monthly_spend', '₹${monthlySpend.toStringAsFixed(0)}'),
-      prefs.setString('budget_remaining', '₹${budgetRemaining.toStringAsFixed(0)}'),
-      prefs.setString('budget_percent', '$budgetPercent%'),
-      prefs.setString('top_category', topCategory),
-    ]);
+    final user = SupabaseService.client.auth.currentUser?.id;
+    if (user == null || (expectedUserId != null && expectedUserId != user)) return;
+    try {
+      await const MethodChannel(
+        'com.expenseai.expense_tracker/notifications',
+      ).invokeMethod('updateWidget', {
+        'account': databaseAccountId(user),
+        'values': {
+          'today_spend': '₹${todaySpend.toStringAsFixed(0)}',
+          'monthly_spend': '₹${monthlySpend.toStringAsFixed(0)}',
+          'budget_remaining': '₹${budgetRemaining.toStringAsFixed(0)}',
+          'budget_percent': '$budgetPercent%',
+          'top_category': topCategory,
+        },
+      });
+    } catch (_) {
+      /* Optional widget cannot block ledger use. */
+    }
   }
 }
